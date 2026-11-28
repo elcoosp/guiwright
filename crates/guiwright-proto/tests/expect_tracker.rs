@@ -484,3 +484,84 @@ fn the_pending_reason_names_expected_and_found() {
     assert!(reason.contains("Unchecked"), "{reason}");
     assert!(reason.contains("Checked"), "{reason}");
 }
+
+// [`EditableTracker`] pinned without a wire (m28's deferred half — the
+// m54-family pattern's last uncovered assertion family), the same cases
+// the state tracker pins — satisfied-on-entry, pending-on-empty, the
+// M28 effective fact (a flagged input and a role-default button both
+// read read-only), and the mismatch reason naming what the last
+// evaluation found.
+
+use guiwright_proto::expect::{EditableEval, EditableKind, EditableTracker};
+use guiwright_proto::schema::DescribedEditableV1;
+
+/// One editable row: the M68 identity-state row beside the effective
+/// editable fact (the appended walk's row shape).
+fn editable_row(name: &str, editable: bool) -> DescribedEditableV1 {
+    DescribedEditableV1 {
+        node: NodeKeyV1::Logical {
+            adapter: "test".into(),
+            id: 12,
+        },
+        generation: 0,
+        role: "TextInput".into(),
+        name: Some(name.into()),
+        value: None,
+        bounds: Some([16.0, 236.0, 136.0, 268.0]),
+        description: None,
+        focused: false,
+        enabled: true,
+        checked: CheckedStateV1::NotCheckable,
+        editable,
+    }
+}
+
+#[test]
+fn the_effective_fact_answers_the_boolean() {
+    let editable = EditableTracker::new(EditableKind::Editable(true));
+    assert!(matches!(
+        editable.evaluate(&[editable_row("Bio", true)]),
+        EditableEval::Satisfied(_)
+    ));
+
+    let readonly = EditableTracker::new(EditableKind::ReadOnly);
+    assert!(matches!(
+        readonly.evaluate(&[editable_row("Serial", false)]),
+        EditableEval::Satisfied(_)
+    ));
+}
+
+#[test]
+fn an_empty_set_stays_pending_on_both_words() {
+    for kind in [EditableKind::Editable(true), EditableKind::ReadOnly] {
+        let tracker = EditableTracker::new(kind);
+        assert!(matches!(
+            tracker.evaluate(&[]),
+            EditableEval::Pending { .. }
+        ));
+    }
+}
+
+#[test]
+fn the_pending_reason_names_the_fact_and_the_demand() {
+    let readonly = EditableTracker::new(EditableKind::ReadOnly);
+    let EditableEval::Pending { reason } = readonly.evaluate(&[editable_row("Bio", true)]) else {
+        panic!("an editable row cannot satisfy a read-only demand");
+    };
+    assert!(reason.contains("editable is true"), "{reason}");
+    assert!(reason.contains("expected false"), "{reason}");
+
+    let editable = EditableTracker::new(EditableKind::Editable(true));
+    let EditableEval::Pending { reason } = editable.evaluate(&[editable_row("Serial", false)])
+    else {
+        panic!("a read-only row cannot satisfy an editable demand");
+    };
+    assert!(reason.contains("editable is false"), "{reason}");
+    assert!(reason.contains("expected true"), "{reason}");
+}
+
+#[test]
+fn the_words_name_the_kit_vocabulary() {
+    assert_eq!(EditableKind::Editable(true).state(), "be editable");
+    assert_eq!(EditableKind::ReadOnly.state(), "be read-only");
+}
