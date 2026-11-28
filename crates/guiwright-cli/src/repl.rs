@@ -17,11 +17,11 @@ use crate::session::{ConnectTarget, Connection};
 use guiwright_proto::GwpError;
 use guiwright_proto::client::ClientConn;
 use guiwright_proto::schema::{
-    AdapterInfoV1, CheckedStateV1, ClockV1, DescribeAllV1, DescribeV1, DescribedIdentityStateV1,
-    DescribedIdentityV1, DescribedV1, ErrorCode, EventKindV1, EventV1, GestureV1, GwpEvent,
-    InputEventV1, InspectV1, MockV1, NodeKeyV1, NthV1, PointerButtonV1, RequestV1, ResponseV1,
-    ScreenshotV1, SelectorV1, SemActionV1, SnapshotV1, SubscribeV1, TextMatchV1, VideoOptsV1,
-    VideoV1, WindowV1,
+    AdapterInfoV1, CheckedStateV1, ClockV1, DescribeAllV1, DescribeV1, DescribedEditableV1,
+    DescribedIdentityStateV1, DescribedIdentityV1, DescribedV1, ErrorCode, EventKindV1, EventV1,
+    GestureV1, GwpEvent, InputEventV1, InspectV1, MockV1, NodeKeyV1, NthV1, PointerButtonV1,
+    RequestV1, ResponseV1, ScreenshotV1, SelectorV1, SemActionV1, SnapshotV1, SubscribeV1,
+    TextMatchV1, VideoOptsV1, VideoV1, WindowV1,
 };
 use guiwright_proto::wait::WaitState;
 
@@ -866,8 +866,10 @@ impl Repl {
     }
 
     /// `assert text|value|role|name|description|count <get-args…> is
-    /// <expected>` and `assert checked|enabled|focused <get-args…>`
-    /// (m61/m62/m64/m74 — the m54/m59/m62/m73 client-seam assertions'
+    /// <expected>`, `assert checked|enabled|focused <get-args…>` and
+    /// `assert editable <get-args…> is editable|readonly` /
+    /// `assert readonly <get-args…>` (m61/m62/m64/m74 plus the
+    /// editable pair — the m54/m59/m62/m73 client-seam assertions'
     /// interactive half, the m43 one-milestone-per-surface pattern): the
     /// kit's waitable
     /// `expect(locator).to_*` vocabulary at the prompt, riding the
@@ -875,7 +877,8 @@ impl Repl {
     /// [`ClientConn::expect_role`] / [`ClientConn::expect_name`] /
     /// [`ClientConn::expect_description`] / [`ClientConn::expect_count`]
     /// / [`ClientConn::expect_checked`] / [`ClientConn::expect_enabled`]
-    /// / [`ClientConn::expect_focused`]
+    /// / [`ClientConn::expect_focused`] /
+    /// [`ClientConn::expect_editable`] / [`ClientConn::expect_readonly`]
     /// seam rows — event-driven re-reads on
     /// the §7 channel, no polling, the `timeout <ms>` budget.
     ///
@@ -889,14 +892,20 @@ impl Repl {
     /// delimiter. The state rows (m74) keep the delimiter on the
     /// checked/enabled pair and drop it on `focused` — the fact itself is
     /// the demand there, the seam's typed timeout the honest negative.
+    /// The editable pair (m28's deferred half's prompt face) keeps the
+    /// delimiter on the `editable` boolean and drops it on `readonly` —
+    /// one fact, two spellings, the kit's `to_be_editable` /
+    /// `to_be_readonly` words carried verbatim.
     ///
     /// A satisfied assertion answers one ok line naming the satisfying
     /// fact — the m37 row render for the content pair, the found count
     /// for `count` (the m59 answer shape, absence answering found 0), the
     /// m68 facts with the state three named for the state rows (the m74
-    /// render). A spent budget prints the seam's typed timeout verbatim
-    /// (`have text` / `have count` / `be checked`, the locator, the last
-    /// evaluation — the failures-name-names discipline). A read, not a
+    /// render), and the m68 facts with the editable fact named for the
+    /// editable pair. A spent budget prints the seam's typed timeout
+    /// verbatim (`have text` / `have count` / `be checked` / `be
+    /// editable`, the locator, the last evaluation — the
+    /// failures-name-names discipline). A read, not a
     /// resolve-store: `last` keeps the node `get` aimed at, and the
     /// assertion's subscription window restores the `events on` filter
     /// (the m43 rule, shared with [`Self::wait_command`]).
@@ -912,6 +921,8 @@ impl Repl {
             Some("checked") => self.assert_checked_command(tokens).await,
             Some("enabled") => self.assert_enabled_command(tokens).await,
             Some("focused") => self.assert_focused_command(tokens).await,
+            Some("editable") => self.assert_editable_command(tokens).await,
+            Some("readonly") => self.assert_readonly_command(tokens).await,
             Some(other) => Err(format!("unknown kind `{other}` — {ASSERT_KINDS_USAGE}")),
         }
     }
@@ -1152,6 +1163,56 @@ impl Repl {
             .await;
         self.restore_events().await;
         state_line(outcome, "focused")
+    }
+
+    /// The editable-assertion row (m28's deferred half's prompt face —
+    /// the [`ClientConn::expect_editable`] row's interactive half, the
+    /// m74 shape carried to the effective-editable fact): the effective
+    /// editable fact the M28 read folds (the AccessKit `read_only` flag,
+    /// the role rules, the unsupported roles — never the flag alone),
+    /// demanded as the one boolean the pair speaks — `editable` /
+    /// `readonly` at the prompt, the kit's `to_be_editable` vocabulary
+    /// words. The satisfying row renders as the m68 facts with the
+    /// editable fact named; a spent budget prints the seam's typed
+    /// timeout verbatim (`be editable`, the fact the last evaluation
+    /// found). A read, not a resolve-store.
+    async fn assert_editable_command(&mut self, tokens: &[String]) -> Result<Vec<Line>, String> {
+        let tail = tokens
+            .get(2..)
+            .ok_or_else(|| ASSERT_EDITABLE_USAGE.to_string())?;
+        let (locator_tokens, expected_tokens) =
+            split_at_is(tail).map_err(|_| ASSERT_EDITABLE_USAGE.to_string())?;
+        let (selector, _describe) = parse_selector(locator_tokens)?;
+        let expected = parse_editable_word(expected_tokens)?;
+        let outcome = self
+            .conn
+            .expect_editable(selector, expected, Duration::from_millis(self.timeout_ms))
+            .await;
+        self.restore_events().await;
+        editable_line(outcome, "editable")
+    }
+
+    /// The read-only-assertion row (m28's deferred half's prompt face —
+    /// the [`ClientConn::expect_readonly`] row's interactive half, the
+    /// pair-member spelling): no expectation word — the fact itself is
+    /// the demand, the seam's typed timeout the honest negative (the
+    /// m74 focused shape carried to the pair member). The same render;
+    /// a spent budget prints the seam's typed timeout verbatim
+    /// (`be read-only`, `editable is true`). A read, not a resolve-store.
+    async fn assert_readonly_command(&mut self, tokens: &[String]) -> Result<Vec<Line>, String> {
+        let tail = tokens
+            .get(2..)
+            .ok_or_else(|| ASSERT_READONLY_USAGE.to_string())?;
+        if tail.iter().any(|token| token == "is") {
+            return Err(ASSERT_READONLY_USAGE.to_string());
+        }
+        let (selector, _describe) = parse_selector(tail)?;
+        let outcome = self
+            .conn
+            .expect_readonly(selector, Duration::from_millis(self.timeout_ms))
+            .await;
+        self.restore_events().await;
+        editable_line(outcome, "readonly")
     }
 
     // --- actions (§8.4) -------------------------------------------------------
@@ -1772,6 +1833,8 @@ impl Repl {
             "  assert checked <get-args…> is checked|unchecked|mixed|not-checkable  waitable checked assertion (m74)",
             "  assert enabled <get-args…> is enabled|disabled  waitable enabled assertion (m74)",
             "  assert focused <get-args…>  waitable focus assertion (m74)",
+            "  assert editable <get-args…> is editable|readonly  waitable editable assertion",
+            "  assert readonly <get-args…>  waitable read-only assertion (the pair member)",
             "  expect <get-args…>          resolve + assert (the runner wording)",
             "  click | dblclick | hover | focus | blur | check | uncheck",
             "  fill <text> | setvalue <text>",
@@ -2356,7 +2419,7 @@ fn parse_ms(value: Option<&String>) -> Result<u64, String> {
 /// The `assert` row's vocabulary words (m61/m62/m64/m74): the kind list
 /// every validation error names, so one error line teaches the whole
 /// grammar (the survival rule's hint shape).
-const ASSERT_KINDS_USAGE: &str = "text | value | count | role | name | description | checked | enabled | focused (e.g. `assert count role Button is 4`)";
+const ASSERT_KINDS_USAGE: &str = "text | value | count | role | name | description | checked | enabled | focused | editable | readonly (e.g. `assert count role Button is 4`)";
 
 /// The `assert count` expectation's forms (the m59 comparator shapes,
 /// the m25 widening's inclusive pair and range included).
@@ -2385,6 +2448,20 @@ const ASSERT_ENABLED_WORDS: &str = "enabled | disabled";
 /// (the m73 no-negation rule carried to the prompt).
 const ASSERT_FOCUSED_USAGE: &str =
     "`assert focused` takes no expectation — assert focused <get-args…>";
+
+/// The `assert editable` row's grammar (m28's deferred half's prompt
+/// face): the `is` separator plus the boolean pair the effective
+/// editable fact speaks — the kit's `to_be_editable` words.
+const ASSERT_EDITABLE_USAGE: &str =
+    "`assert editable` needs `is` — assert editable <get-args…> is editable | readonly";
+
+/// The boolean pair the unknown-word error names (the editable pair).
+const ASSERT_EDITABLE_WORDS: &str = "editable | readonly";
+
+/// The `assert readonly` row's grammar: no expectation — the fact
+/// itself is the demand (the pair-member spelling, the focused shape).
+const ASSERT_READONLY_USAGE: &str =
+    "`assert readonly` takes no expectation — assert readonly <get-args…>";
 
 /// The separator error every `assert` parse names (the whole grammar, so
 /// one error line teaches the row — the survival rule's hint shape).
@@ -2476,6 +2553,30 @@ fn state_line(
     }
 }
 
+/// The editable-assertion answer line (m28's deferred half's prompt
+/// face): the satisfying editable row rendered as the m68 facts with
+/// the editable fact named (the m74 render, one fact wider — the fact
+/// the assertion speaks, `editable` / `read-only` the words the kit's
+/// pair prints); a spent budget renders the seam's typed timeout
+/// verbatim.
+fn editable_line(
+    outcome: Result<DescribedEditableV1, GwpError>,
+    kind_word: &str,
+) -> Result<Vec<Line>, String> {
+    match outcome {
+        Ok(row) => Ok(vec![Line::Ok(format!(
+            "assert {kind_word} — {} {}",
+            render_identity_state(&DescribedIdentityStateV1::from(&row)),
+            if row.editable {
+                "editable"
+            } else {
+                "read-only"
+            }
+        ))]),
+        Err(err) => Err(render_gwp_error(&err)),
+    }
+}
+
 /// Parse the `assert checked` expectation (m74): the m68 four-way word,
 /// one token, exactly the vocabulary the m68 render speaks (the kebab
 /// word keeping `not-checkable` one token). Anything else is one error
@@ -2509,6 +2610,24 @@ fn parse_enabled_word(spec: &[String]) -> Result<bool, String> {
             )),
         },
         _ => Err(ASSERT_ENABLED_USAGE.to_string()),
+    }
+}
+
+/// Parse the `assert editable` expectation (m28's deferred half's
+/// prompt face): the boolean pair the effective editable fact speaks —
+/// `editable` / `readonly`, the kit's `to_be_editable` /
+/// `to_be_readonly` words. Anything else is one error line naming the
+/// pair (the survival rule).
+fn parse_editable_word(spec: &[String]) -> Result<bool, String> {
+    match spec {
+        [word] => match word.as_str() {
+            "editable" => Ok(true),
+            "readonly" => Ok(false),
+            other => Err(format!(
+                "unknown editable word `{other}` — assert editable … is {ASSERT_EDITABLE_WORDS}"
+            )),
+        },
+        _ => Err(ASSERT_EDITABLE_USAGE.to_string()),
     }
 }
 
