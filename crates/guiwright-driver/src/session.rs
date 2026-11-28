@@ -218,6 +218,25 @@ pub struct NodeStateDescription {
     pub checked: CheckedStateV1,
 }
 
+/// The describe-all editable read's row (m28's deferred half — the
+/// effective read-only fact at set width): the
+/// [`NodeStateDescription`] facts plus the effective editable fact the
+/// kit's `to_be_editable` / `to_be_readonly` rows read. The wire reply
+/// ([`guiwright_proto::schema::DescribedEditableV1`]) flattens the two
+/// (the m64 row-widening rule's next link).
+#[derive(Clone, Debug, PartialEq)]
+pub struct NodeEditableDescription {
+    /// The identity-state row the effective fact rides beside (the
+    /// M36/M64/M68 facts).
+    pub state: NodeStateDescription,
+    /// The effective editable fact (M28's read over the door): true
+    /// while the node reads editable — the AccessKit `read_only` flag
+    /// plus the consumer's role rules
+    /// (`should_have_read_only_state_by_default` and the read-only-
+    /// supported set), the core `Check::Editable` check's one boolean.
+    pub editable: bool,
+}
+
 /// The full-tree dump (§7 tree-dump domain, M11): the whole logical tree
 /// as data, depth-first per window root (§16 v0.4 — disjoint subtrees, one
 /// walk per window target).
@@ -1476,6 +1495,44 @@ impl<A: FrameworkAdapter> Session<A> {
                     enabled: !n.is_disabled(),
                     checked: n.toggled().map_or(CheckedStateV1::NotCheckable, Into::into),
                 })
+            })
+            .collect()
+    }
+
+    /// The describe-all effective-editable read (§8.1's effective
+    /// read-only fact over the walk, m28's deferred half — the m54-family
+    /// pattern's last uncovered assertion family): the non-strict
+    /// enumeration of `selector`'s current match set, each row carrying
+    /// the [`Session::describe_state`] facts plus the effective editable
+    /// fact the kit's `to_be_editable` / `to_be_readonly` rows read —
+    /// the core `Check::Editable` check's one boolean (the AccessKit
+    /// `read_only` flag, the consumer's role rules, the unsupported-
+    /// roles set), evaluated per row against the same consumer tree the
+    /// kit's assertions run on. Snapshot semantics (the m30 rule): the
+    /// read never waits, an empty set answers with an empty list. Scope
+    /// discipline: the caller sets the window scope before calling (the
+    /// server's set/read/clear rendezvous, the resolve-all arm's exact
+    /// shape) — the walk narrows like every resolve path, and the rows'
+    /// generations are current (freshly resolved, no stale-guard path).
+    /// The effective fact rides beside the walk rows, never instead of
+    /// them: the M64/M68 `describe_all` bodies stay untouched (the m68
+    /// compose-don't-widen rule at set width).
+    pub fn describe_all_editable(
+        &mut self,
+        selector: &Selector,
+    ) -> Result<Vec<NodeEditableDescription>, CoreError> {
+        let rows = self.describe_all_state(selector)?;
+        rows.into_iter()
+            .map(|state| {
+                let editable = matches!(
+                    guiwright_core::actionability::evaluate(
+                        &self.tree,
+                        &state.row.key,
+                        &Check::Editable,
+                    ),
+                    CheckStatus::Pass
+                );
+                Ok(NodeEditableDescription { state, editable })
             })
             .collect()
     }
