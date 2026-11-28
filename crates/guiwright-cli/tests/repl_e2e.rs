@@ -2245,6 +2245,271 @@ async fn repl_state_assert_rows_wake_on_the_push() {
     handle.shutdown();
 }
 
+/// The editable/read-only assertion rows at the prompt (m28's deferred
+/// half's interactive half — the m74 state rows' shape carried to the
+/// effective-editable fact): the `Bio` input answers `editable`, the
+/// flagged `Serial` input and the role-rule read-only buttons answer
+/// `readonly`, each satisfying row rendered as the m68 facts with the
+/// editable fact named.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn repl_editable_assert_rows_wait_on_the_client_seam() {
+    let path = socket_path("repl-assert-editable.sock");
+    let handle = guiwright_driver::spawn_session_server_with(
+        path.clone(),
+        || MockAdapter::with_fixture(&Fixture::with_readonly()),
+        guiwright_driver::ServerOptions::default(),
+    )
+    .expect("server binds");
+    let mut repl = Repl::connect(&ConnectTarget::Uds(path))
+        .await
+        .expect("repl attaches");
+
+    editable_rows_satisfied_on_entry(&mut repl).await;
+    editable_rows_validate_their_grammar(&mut repl).await;
+    editable_rows_print_the_typed_timeout(&mut repl).await;
+    editable_rows_discoverable_and_read_not_store(&mut repl).await;
+
+    handle.shutdown();
+}
+
+/// The satisfied forms: the editable boolean both ways (the `Bio` input
+/// answers `editable`, the flagged `Serial` input answers `readonly`),
+/// the pair-member spelling riding the `assert readonly` row (the fact
+/// itself the demand — the focused shape), and the role-rule read-only
+/// buttons answering without any flag (the M28 effective fact, never
+/// the raw flag).
+async fn editable_rows_satisfied_on_entry(repl: &mut Repl) {
+    // The editable row: the `Bio` input carries no read-only flag — the
+    // satisfying row renders the m68 facts with the editable fact named.
+    let out = rendered(
+        &repl
+            .step("assert editable role TextInput Bio is editable")
+            .await,
+    );
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(out[0].starts_with("assert editable — "), "{out:?}");
+    assert!(out[0].contains(r#"TextInput "Bio""#), "{out:?}");
+    assert!(
+        out[0].contains("state unfocused enabled not checkable editable"),
+        "{out:?}"
+    );
+
+    // The inverted word answers the flagged input through the same row
+    // kind (the `not()` negative's positive form — one kind, two words).
+    let out = rendered(
+        &repl
+            .step("assert editable role TextInput Serial is readonly")
+            .await,
+    );
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("state unfocused enabled not checkable read-only"),
+        "{out:?}"
+    );
+
+    // The pair-member spelling: the fact itself is the demand, the
+    // seam's typed timeout the honest negative (the focused shape).
+    let out = rendered(&repl.step("assert readonly role TextInput Serial").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(out[0].starts_with("assert readonly — "), "{out:?}");
+    assert!(
+        out[0].contains("state unfocused enabled not checkable read-only"),
+        "{out:?}"
+    );
+
+    // The effective fact folds the role rules: a button carries no
+    // read-only flag yet answers read-only (the M28 rule at the prompt).
+    let out = rendered(&repl.step("assert readonly role Button Save").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("state unfocused enabled not checkable read-only"),
+        "{out:?}"
+    );
+}
+
+/// The grammar validation: one error line naming the grammar per
+/// mistake, the session usable after (the survival rule).
+async fn editable_rows_validate_their_grammar(repl: &mut Repl) {
+    // A missing tail names the editable grammar.
+    let out = rendered(&repl.step("assert editable").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(out[0].contains("`assert editable` needs"), "{out:?}");
+    assert!(out[0].contains("editable | readonly"), "{out:?}");
+
+    // A missing separator names the same grammar (the `is` delimiter).
+    let out = rendered(&repl.step("assert editable role TextInput Bio").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(out[0].contains("editable | readonly"), "{out:?}");
+
+    // An unknown editable word names the boolean pair.
+    let out = rendered(
+        &repl
+            .step("assert editable role TextInput Bio is maybe")
+            .await,
+    );
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(out[0].contains("unknown editable word `maybe`"), "{out:?}");
+    assert!(out[0].contains("editable | readonly"), "{out:?}");
+
+    // The readonly row takes no expectation: the fact itself is the
+    // demand (the seam's typed timeout is the honest negative).
+    let out = rendered(
+        &repl
+            .step("assert readonly role TextInput Bio is editable")
+            .await,
+    );
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("`assert readonly` takes no expectation"),
+        "{out:?}"
+    );
+
+    // The kinds usage line teaches the whole grammar: the editable pair
+    // rides beside the m61/m62/m64/m74 words.
+    let out = rendered(&repl.step("assert shiny role Button is 1").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(out[0].contains("editable | readonly"), "{out:?}");
+    assert_eq!(rendered(&repl.step("ping").await), vec!["pong"]);
+}
+
+/// A spent budget prints the typed timeout — the seam's state word
+/// (`be editable` / `be read-only`), the locator and the fact the last
+/// evaluation found (the failures-name-names discipline), and the empty
+/// set stays pending (waitable — nodes stream in, the m54 empty-content
+/// rule's shape).
+async fn editable_rows_print_the_typed_timeout(repl: &mut Repl) {
+    assert_eq!(
+        rendered(&repl.step("timeout 150").await)[0],
+        "timeout = 150 ms"
+    );
+    let out = rendered(
+        &repl
+            .step("assert editable role TextInput Serial is editable")
+            .await,
+    );
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("wait be editable timed out after 150 ms"),
+        "{out:?}"
+    );
+    assert!(
+        out[0].contains("editable is false, expected true"),
+        "{out:?}"
+    );
+
+    let out = rendered(&repl.step("assert readonly role TextInput Bio").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("wait be read-only timed out after 150 ms"),
+        "{out:?}"
+    );
+    assert!(
+        out[0].contains("editable is true, expected false"),
+        "{out:?}"
+    );
+
+    // An empty set stays pending (the m54 empty-content rule's shape):
+    // the spent budget names the empty set, not a found fact.
+    let out = rendered(&repl.step("assert editable testid ghost is editable").await);
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("no match yet (the set is empty)"),
+        "{out:?}"
+    );
+
+    assert_eq!(
+        rendered(&repl.step("timeout 5000").await)[0],
+        "timeout = 5000 ms"
+    );
+}
+
+/// The vocabulary is discoverable (the help lists the rows) and the
+/// read-not-store rule held: `last` keeps the node `get` aimed at.
+async fn editable_rows_discoverable_and_read_not_store(repl: &mut Repl) {
+    let help_text = rendered(&repl.step("help").await);
+    assert!(
+        help_text.iter().any(|l| l.contains("assert editable")),
+        "{help_text:?}"
+    );
+    assert!(
+        help_text.iter().any(|l| l.contains("assert readonly")),
+        "{help_text:?}"
+    );
+
+    rendered(&repl.step("get role Button Cancel").await);
+    rendered(&repl.step("assert readonly role Button Save").await);
+    assert!(ok_line(&repl.step("last").await).contains("\"Cancel\""));
+}
+
+/// The editable assertions are waitable (the m74 wake-and-re-read half
+/// at effective-state width): the `Bio` input flips read-only a moment
+/// after attach and the pending `readonly` demand wakes on the pushed
+/// `TreeChanged`. Event-driven, no polling (§15.3) — and the `events on`
+/// filter survives the assertion's subscription window (the m43 rule).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn repl_editable_assert_rows_wake_on_the_push() {
+    let scripts: Arc<Mutex<Vec<TreeUpdate>>> = Arc::new(Mutex::new(Vec::new()));
+    let scripts_for_app = Arc::clone(&scripts);
+    let path = socket_path("repl-assert-editable-wake.sock");
+    let handle = guiwright_driver::spawn_session_server_with(
+        path.clone(),
+        move || {
+            MockAdapter::with_fixture(&Fixture::with_readonly())
+                .with_shared_scripts(scripts_for_app)
+        },
+        guiwright_driver::ServerOptions {
+            log_tail: true,
+            ..guiwright_driver::ServerOptions::default()
+        },
+    )
+    .expect("server binds");
+    let mut repl = Repl::connect(&ConnectTarget::Uds(path))
+        .await
+        .expect("repl attaches");
+
+    // The app flags the `Bio` input read-only a moment after attach:
+    // the assertion subscribes, evaluates (editable — pending), and
+    // wakes on the pushed TreeChanged (the m61 scripted shape at
+    // effective-state width, the M28 flip the fixture carries).
+    let scripts_for_flip = Arc::clone(&scripts);
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(150));
+        if let Some(update) =
+            Fixture::with_readonly().input_readonly_update(accesskit::NodeId(12), true)
+        {
+            scripts_for_flip.lock().expect("script lock").push(update);
+        }
+    });
+    assert_eq!(
+        rendered(&repl.step("timeout 5000").await)[0],
+        "timeout = 5000 ms"
+    );
+    let out = rendered(
+        &repl
+            .step("assert editable role TextInput Bio is readonly")
+            .await,
+    );
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert!(
+        out[0].contains("state unfocused enabled not checkable read-only"),
+        "the satisfying row carries the arrived flag: {out:?}"
+    );
+
+    // The `events on` filter survives the assertion window (the m43
+    // restore rule).
+    rendered(&repl.step("events on").await);
+    rendered(&repl.step("assert readonly role TextInput Serial").await);
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    let out = rendered(&repl.step("ping").await);
+    assert!(
+        out.iter().any(|l| l.starts_with("event ")),
+        "the `events on` stream keeps flowing after an assertion: {out:?}"
+    );
+    rendered(&repl.step("events off").await);
+
+    handle.shutdown();
+}
+
 /// The m89 select vocabulary at the prompt (the m19 record's named §16
 /// follow-on): the `select` row rides the wire's appended
 /// `SelectOption` variant — the option by accessible name, the
