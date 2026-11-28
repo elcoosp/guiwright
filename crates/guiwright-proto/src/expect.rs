@@ -367,6 +367,101 @@ impl StateTracker {
     }
 }
 
+/// The editable-assertion vocabulary (m28's deferred half — the kit's
+/// `to_be_editable` / `to_be_readonly` rows over any door): a
+/// client-side vocabulary, never serialized — the assertion composes
+/// the m54 wake loop with the appended `DescribeAllEditable` set read
+/// ([`crate::schema::RequestV1::DescribeAllEditable`]) byte-for-byte,
+/// the `WaitState` rule the state kinds state. The demand is one word:
+/// the effective editable fact the M28 read folds (flag + role rules +
+/// unsupported roles), never the raw flag.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditableKind {
+    /// The effective editable fact as the boolean the row carries — the
+    /// `to_be_editable` demand (`true`) and its `not()` negative's
+    /// positive form in one word.
+    Editable(bool),
+    /// The inverted spelling (the kit's `to_be_readonly` pair member):
+    /// the same fact demanded false, named for the suite's own
+    /// vocabulary — one evaluator, two words.
+    ReadOnly,
+}
+
+impl EditableKind {
+    /// The static state word the typed timeout names (the kit's
+    /// `to_be_*` shape carried over the wire — the core check
+    /// vocabulary's own words, `editable` / `read-only`).
+    pub fn state(&self) -> &'static str {
+        match self {
+            EditableKind::Editable(_) => "be editable",
+            EditableKind::ReadOnly => "be read-only",
+        }
+    }
+
+    /// The boolean the kind demands (the fact-side of the comparison —
+    /// `ReadOnly` spells `Editable(false)` with its own name).
+    fn wanted(&self) -> bool {
+        match self {
+            EditableKind::Editable(wanted) => *wanted,
+            EditableKind::ReadOnly => false,
+        }
+    }
+}
+
+/// One evaluation step's answer for the editable kinds: either the fact
+/// holds — carrying the
+/// [`crate::schema::DescribedEditableV1`] row that satisfied it (a
+/// directly usable `RequestV1::Action` handle, the dump-row rule) — or
+/// the reason it is still pending, which becomes the timeout error's
+/// "last evaluation" line.
+#[derive(Clone, Debug)]
+pub enum EditableEval {
+    /// The effective state matched. The row is the set's head at the
+    /// generation the walk answered.
+    Satisfied(crate::schema::DescribedEditableV1),
+    /// The world may still change so the assertion can pass; the reason
+    /// names what the last evaluation found.
+    Pending { reason: String },
+}
+
+/// The row-set evaluator behind
+/// [`crate::client::ClientConn::expect_editable`] /
+/// [`crate::client::ClientConn::expect_readonly`]. Feed it fresh
+/// describe-all-editable rows after every wake and it answers the
+/// assertion; the evaluator carries no cross-wake state (the effective
+/// fact has no `Stable`-like frame discipline — every wake re-decides
+/// the whole read).
+#[derive(Clone, Debug)]
+pub struct EditableTracker {
+    kind: EditableKind,
+}
+
+impl EditableTracker {
+    /// A tracker for one assertion, in the kind it asserts.
+    pub fn new(kind: EditableKind) -> Self {
+        Self { kind }
+    }
+
+    /// Evaluate one row set: the set's head answers by the kind's read
+    /// (the m54 rule — document order, first row); an empty set stays
+    /// pending (waitable — nodes stream in, Playwright parity).
+    pub fn evaluate(&self, rows: &[crate::schema::DescribedEditableV1]) -> EditableEval {
+        let Some(row) = rows.first() else {
+            return EditableEval::Pending {
+                reason: "no match yet (the set is empty)".into(),
+            };
+        };
+        let wanted = self.kind.wanted();
+        if row.editable == wanted {
+            EditableEval::Satisfied(row.clone())
+        } else {
+            EditableEval::Pending {
+                reason: format!("editable is {}, expected {}", row.editable, wanted),
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
