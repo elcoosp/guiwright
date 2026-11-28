@@ -163,13 +163,14 @@ fn response_variants() -> usize {
         | ResponseV1::DescribedIdentity(_)
         | ResponseV1::DescribedIdentityState(_)
         | ResponseV1::DescribedAllIdentityState { .. }
-        | ResponseV1::TraceFile { .. } => 28usize,
+        | ResponseV1::TraceFile { .. }
+        | ResponseV1::DescribedAllEditable { .. } => 29usize,
     };
     probe(ResponseV1::Pong)
 }
 
 fn request_variants() -> usize {
-    25 + match RequestV1::Ping {
+    26 + match RequestV1::Ping {
         RequestV1::Hello { .. }
         | RequestV1::Ping
         | RequestV1::TreeSnapshot
@@ -194,6 +195,7 @@ fn request_variants() -> usize {
         | RequestV1::DescribeIdentity(_)
         | RequestV1::DescribeIdentityState(_)
         | RequestV1::DescribeAllIdentityState(_)
+        | RequestV1::DescribeAllEditable(_)
         | RequestV1::Trace(_) => 0,
     }
 }
