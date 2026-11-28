@@ -24,7 +24,7 @@ use tracing_subscriber::layer::SubscriberExt;
 use guiwright_proto::GwpError;
 use guiwright_proto::duplex::{DuplexConnect, DuplexListener};
 use guiwright_proto::schema::{
-    AdapterInfoV1, CapsV1, CheckedStateV1, ClockV1, DescribeAllV1, DescribeV1,
+    AdapterInfoV1, CapsV1, CheckedStateV1, ClockV1, DescribeAllV1, DescribeV1, DescribedEditableV1,
     DescribedIdentityStateV1, DescribedIdentityV1, DescribedV1, ErrorCode, EventKindV1, EventV1,
     GwpEvent, InspectV1, MockV1, NodeKeyV1, PROTO_VERSION, RequestV1, ResolvedMatchV1, ResponseV1,
     ResumeCursorV1, ScreenshotV1, SelectorV1, SemActionV1, SnapshotV1, SubscribeV1, TraceV1,
@@ -927,6 +927,9 @@ fn handle_request<A: FrameworkAdapter>(
         RequestV1::DescribeAllIdentityState(DescribeAllV1 { selector }) => {
             describe_all_identity_state_response(session, selector, window)
         }
+        RequestV1::DescribeAllEditable(DescribeAllV1 { selector }) => {
+            describe_all_editable_response(session, selector, window)
+        }
         RequestV1::Action {
             node,
             generation,
@@ -1185,6 +1188,27 @@ fn described_identity_state_row(
     }
 }
 
+/// The effective-editable row mapping (m28's deferred half): the M68
+/// identity-state row flattened beside the effective editable fact —
+/// the m64 row-widening rule's next link (the narrower encodings stay
+/// byte-pinned, the widening lands as its own row).
+fn described_editable_row(row: crate::session::NodeEditableDescription) -> DescribedEditableV1 {
+    let state = described_identity_state_row(row.state);
+    DescribedEditableV1 {
+        node: state.node,
+        generation: state.generation,
+        role: state.role,
+        name: state.name,
+        value: state.value,
+        bounds: state.bounds,
+        description: state.description,
+        focused: state.focused,
+        enabled: state.enabled,
+        checked: state.checked,
+        editable: row.editable,
+    }
+}
+
 /// The describe-all read over the wire (M39 — the m37 record's standing
 /// gap: "enumerating a set's facts would open one Describe round trip per
 /// row"): the resolve-all walk's rows carrying the Described identity
@@ -1260,6 +1284,32 @@ fn describe_all_identity_state_response<A: FrameworkAdapter>(
     match result {
         Ok(rows) => ResponseV1::DescribedAllIdentityState {
             rows: rows.into_iter().map(described_identity_state_row).collect(),
+        },
+        Err(err) => error_response(&err),
+    }
+}
+
+/// The describe-all effective-editable read over the wire (m28's
+/// deferred half — the m54-family pattern's last uncovered assertion
+/// family): the resolve-all walk's rows carrying the M68 identity-state
+/// facts plus the effective editable fact the kit's `to_be_editable` /
+/// `to_be_readonly` rows read, one round trip instead of N. Snapshot
+/// semantics (the m30 rule): the read never waits, an empty set answers
+/// with an empty list. The connection's window scope narrows the walk
+/// exactly like the `DescribeAll` arm runs it.
+fn describe_all_editable_response<A: FrameworkAdapter>(
+    session: &mut Session<A>,
+    selector: SelectorV1,
+    window: Option<&str>,
+) -> ResponseV1 {
+    if let Err(err) = scoped_resolve(session, window) {
+        return error_response(&err);
+    }
+    let result = session.describe_all_editable(&Selector::from(selector));
+    session.clear_resolve_scope();
+    match result {
+        Ok(rows) => ResponseV1::DescribedAllEditable {
+            rows: rows.into_iter().map(described_editable_row).collect(),
         },
         Err(err) => error_response(&err),
     }
@@ -1629,6 +1679,7 @@ fn protocol_kind(request: &RequestV1) -> &'static str {
         RequestV1::DescribeIdentity(_) => "describe_identity",
         RequestV1::DescribeIdentityState(_) => "describe_identity_state",
         RequestV1::DescribeAllIdentityState(_) => "describe_all_identity_state",
+        RequestV1::DescribeAllEditable(_) => "describe_all_editable",
     }
 }
 
