@@ -9,6 +9,7 @@ import {
   ClockV1,
   type DescribedNode,
   type DescribedIdentityNode,
+  type DescribedEditableNode,
   type DescribedIdentityStateNode,
   type CheckedState,
   type ClockCmd,
@@ -139,6 +140,14 @@ export function encodeRequest(req: GwpRequest): Uint8Array {
       // exact shape — the m64 payload-reuse rule at set width (the frame
       // differs from describe_all_identity only in the variant byte).
       enc.u32(RequestV1.DescribeAllIdentityState);
+      encodeSelector(enc, req.selector);
+      break;
+    case "describe_all_editable":
+      // §8.1 effective read-only fact at set width (m28's deferred half):
+      // the M64 walk payload's exact shape — the m64 payload-reuse rule
+      // (the frame differs from describe_all_identity_state only in the
+      // variant byte).
+      enc.u32(RequestV1.DescribeAllEditable);
       encodeSelector(enc, req.selector);
       break;
     case "action":
@@ -770,6 +779,15 @@ function decodeResponseInner(variant: number, dec: Decoder): GwpResponseT {
       const archive_bytes = dec.u64n();
       return { kind: "trace_file", path, events, frames, records_dropped, archive_bytes };
     }
+    case 28: {
+      // §8.1 effective read-only fact at set width (m28's deferred half):
+      // the M68 row per match with the effective editable fact beside it
+      // — the m64 row-widening rule's next link.
+      const n = dec.varint();
+      const rows: DescribedEditableNode[] = [];
+      for (let i = 0; i < n; i += 1) rows.push(decodeDescribedEditableNode(dec));
+      return { kind: "described_all_editable", rows };
+    }
     default:
       throw new Error(`unknown response variant ${variant}`);
   }
@@ -794,6 +812,12 @@ function decodeDescribedIdentityStateNode(dec: Decoder): DescribedIdentityStateN
   const enabled = dec.bool();
   const checked = decodeCheckedState(dec);
   return { ...identity, focused, enabled, checked };
+}
+
+function decodeDescribedEditableNode(dec: Decoder): DescribedEditableNode {
+  const state = decodeDescribedIdentityStateNode(dec);
+  const editable = dec.bool();
+  return { ...state, editable };
 }
 
 /** The M68 checked vocabulary (a four-way word, never an Option): the
