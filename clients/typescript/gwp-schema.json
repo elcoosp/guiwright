@@ -466,6 +466,11 @@
       "index": 24,
       "name": "Trace",
       "payload": "TraceV1 (see domains.trace) — the §7 archive-control Start/Stop arms (M97); the Attach arm is the M18 live feed (domains.subscribe + the viewer's LiveFeed), unchanged"
+    },
+    {
+      "index": 25,
+      "name": "DescribeAllEditable",
+      "payload": "{ selector: SelectorV1 } — the same walk carrying the effective editable fact beside the identity four, the description fact and the state three (m28's deferred half — the m54-family pattern's last uncovered assertion family: the kit's to_be_editable / to_be_readonly rows over the door) → DescribedAllEditable; the M39/M64/M68 encodings stay byte-pinned, the widening is its own domain reusing the DescribeAll payload — one round trip instead of one editable question per row"
     }
   ],
   "responses": [
@@ -608,6 +613,11 @@
       "index": 27,
       "name": "TraceFile",
       "payload": "{ path: string, events: u64 varint, frames: u64 varint, records_dropped: u64 varint, archive_bytes: u64 varint } — the finalized gwtrace/v1 archive (M97, §12): the path the client-owned dir landed the file at plus the recorder stats naming what the archive carries (the event rows, the hash-deduped frame set, the ring pressure, the zip size)"
+    },
+    {
+      "index": 28,
+      "name": "DescribedAllEditable",
+      "payload": "{ rows: seq<DescribedEditableV1 { node: NodeKeyV1, generation: u32 varint, role: string, name: option<string>, value: option<string>, bounds: option<[f64; 4]>, description: option<string>, focused: bool, enabled: bool, checked: CheckedStateV1 (see domains.checked_state), editable: bool }> } — the same walk's rows carrying the effective editable fact beside the identity four, the description fact and the state three (m28's deferred half, the m54-family pattern's last uncovered assertion family); document order, an empty set answers with an empty list"
     }
   ],
   "schema": "gwp-schema/v1",
