@@ -21,7 +21,7 @@ mod common;
 
 use guiwright_proto::framing::encode_frame;
 use guiwright_proto::schema::{
-    AdapterInfoV1, CapsV1, CheckedStateV1, ClockV1, DescribeAllV1, DescribeV1,
+    AdapterInfoV1, CapsV1, CheckedStateV1, ClockV1, DescribeAllV1, DescribeV1, DescribedEditableV1,
     DescribedIdentityStateV1, DescribedIdentityV1, DescribedV1, ErrorCode, EventKindV1, EventV1,
     GestureV1, InputEventV1, InspectV1, MockV1, NodeKeyV1, NthV1, PROTO_VERSION, PointerButtonV1,
     RequestV1, ResolvedMatchV1, ResponseV1, ResumeCursorV1, ScreenshotV1, SelectorV1, SemActionV1,
@@ -495,6 +495,25 @@ fn describe_all_identity_state_requests() -> Vec<(&'static str, RequestV1)> {
 }
 
 /// (name, hex of the **framed** request — 4-byte LE length + postcard body).
+/// The effective-editable read's byte pins (m28's deferred half — the
+/// m54-family pattern's last uncovered assertion family: the kit's
+/// `to_be_editable` / `to_be_readonly` rows over the door): the
+/// `DescribeAll` walk payload riding the appended variant, so its frame
+/// differs from `describe_all_identity_state_checkboxes` only in the
+/// variant byte. The TS codec table mirrors the row.
+fn describe_all_editable_requests() -> Vec<(&'static str, RequestV1)> {
+    vec![(
+        "describe_all_editable_inputs",
+        RequestV1::DescribeAllEditable(DescribeAllV1 {
+            selector: SelectorV1::Role {
+                role: "TextInput".into(),
+                name: None,
+            },
+        }),
+    )]
+}
+
+/// (name, hex of the **framed** request — 4-byte LE length + postcard body).
 /// The trace domain's byte pins (M97, §7 "Domain: trace & inspector" — the
 /// archive-control Start/Stop arms the M18 Attach arm completes): the
 /// client-owned opts row (test label + artifact dir) and the unit stop
@@ -663,6 +682,7 @@ fn request_vectors() -> Vec<(&'static str, String)> {
         .chain(describe_identity_requests())
         .chain(describe_identity_state_requests())
         .chain(describe_all_identity_state_requests())
+        .chain(describe_all_editable_requests())
         .chain(trace_requests());
     requests
         .map(|(name, req)| {
@@ -1108,6 +1128,84 @@ fn describe_all_identity_state_responses() -> Vec<(&'static str, ResponseV1, ser
     )]
 }
 
+/// The effective-editable read's reply pin (m28's deferred half): the
+/// M68 identity-state row flattened beside the effective editable fact —
+/// one editable row (a text input reading editable) and one flagged
+/// read-only row, the m73-state-row shape the TS codec's
+/// `described_all_editable` row mirrors.
+fn describe_all_editable_responses() -> Vec<(&'static str, ResponseV1, serde_json::Value)> {
+    vec![(
+        "described_all_editable_inputs",
+        ResponseV1::DescribedAllEditable {
+            rows: vec![
+                DescribedEditableV1 {
+                    node: NodeKeyV1::AccessKit {
+                        tree: [0x01; 16],
+                        node: 12,
+                    },
+                    generation: 0,
+                    role: "TextInput".into(),
+                    name: Some("Bio".into()),
+                    value: Some("hello".into()),
+                    bounds: Some([16.0, 236.0, 136.0, 268.0]),
+                    description: None,
+                    focused: false,
+                    enabled: true,
+                    checked: CheckedStateV1::NotCheckable,
+                    editable: true,
+                },
+                DescribedEditableV1 {
+                    node: NodeKeyV1::AccessKit {
+                        tree: [0x01; 16],
+                        node: 13,
+                    },
+                    generation: 0,
+                    role: "TextInput".into(),
+                    name: Some("Serial".into()),
+                    value: Some("GW-001".into()),
+                    bounds: Some([16.0, 284.0, 136.0, 316.0]),
+                    description: None,
+                    focused: false,
+                    enabled: true,
+                    checked: CheckedStateV1::NotCheckable,
+                    editable: false,
+                },
+            ],
+        },
+        serde_json::json!({
+            "kind": "described_all_editable",
+            "rows": [
+                {
+                    "node": {"kind": "accesskit", "tree": "01".repeat(16), "node": 12},
+                    "generation": 0,
+                    "role": "TextInput",
+                    "name": "Bio",
+                    "value": "hello",
+                    "bounds": [16.0, 236.0, 136.0, 268.0],
+                    "description": null,
+                    "focused": false,
+                    "enabled": true,
+                    "checked": "not_checkable",
+                    "editable": true,
+                },
+                {
+                    "node": {"kind": "accesskit", "tree": "01".repeat(16), "node": 13},
+                    "generation": 0,
+                    "role": "TextInput",
+                    "name": "Serial",
+                    "value": "GW-001",
+                    "bounds": [16.0, 284.0, 136.0, 316.0],
+                    "description": null,
+                    "focused": false,
+                    "enabled": true,
+                    "checked": "not_checkable",
+                    "editable": false,
+                },
+            ],
+        }),
+    )]
+}
+
 /// The trace domain's reply pin (M97): the finalized-archive carrier —
 /// the path plus the §12 recorder stats the reply names (the event rows,
 /// the hash-deduped frame set, the ring pressure, the zip size). The TS
@@ -1344,6 +1442,7 @@ fn response_vectors() -> Vec<(&'static str, String, serde_json::Value)> {
         .chain(describe_identity_responses())
         .chain(describe_identity_state_responses())
         .chain(describe_all_identity_state_responses())
+        .chain(describe_all_editable_responses())
         .chain(trace_responses())
         .chain(service_responses())
         .chain(media_window_responses())
