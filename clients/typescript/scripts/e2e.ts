@@ -845,6 +845,87 @@ try {
   await client.ping(); // the spent assertions left the door healthy
   console.log("✓ expectChecked/expectEnabled/expectFocused: the state three + the typed expiry — door healthy (m73/m75)");
 
+  // --- the editable/read-only assertions over the door (m28's deferred half) ---
+  // The kit's `to_be_editable` / `to_be_readonly` vocabulary mirrored on
+  // the TS client (the m75 one-milestone-per-surface pattern carried to
+  // the effective-editable fact) over the appended `describeAllEditable()`
+  // re-reads: the M28 effective fact demanded as the one boolean (a
+  // button answering read-only by the role rules — the flag never read
+  // alone), the pair-member spelling riding `expectReadonly()`, and the
+  // typed expiry naming `be editable` / `be read-only` and the fact the
+  // last evaluation found.
+  const editableAnswer = await client.expectEditable(
+    { kind: "role", role: "TextInput", name: { text: "Email", exact: true, ignore_case: true } },
+    true,
+    2000,
+  );
+  assert.equal(editableAnswer.editable, true, "the fact the assertion speaks");
+  assert.equal(editableAnswer.name, "Email", "the m68 row rides beside it");
+  const readonlyAnswer = await client.expectReadonly(
+    { kind: "role", role: "Button", name: { text: "Save", exact: true, ignore_case: true } },
+    2000,
+  );
+  assert.equal(readonlyAnswer.editable, false, "the role-rule read-only fact answers");
+  const invertedAnswer = await client.expectEditable(
+    { kind: "role", role: "Button", name: { text: "Save", exact: true, ignore_case: true } },
+    false,
+    2000,
+  );
+  assert.equal(invertedAnswer.editable, false, "the `not()` negative's positive form");
+  const editableWalk = await client.describeAllEditable({
+    kind: "role",
+    role: "TextInput",
+    name: null,
+  });
+  assert.equal(editableWalk.length, 1, "the demo's one text input rides one walk");
+  assert.equal(editableWalk[0].editable, true, "the effective fact rides per row");
+  await assert.rejects(
+    () =>
+      client.expectEditable(
+        { kind: "role", role: "TextInput", name: { text: "Email", exact: true, ignore_case: true } },
+        false,
+        200,
+      ),
+    (err: unknown) => {
+      assert.ok(err instanceof GwpWaitTimeout, "the typed assertion timeout");
+      const timeout = err as GwpWaitTimeout;
+      assert.equal(timeout.state, "be editable", "the static state word");
+      assert.match(timeout.lastEvaluation, /editable is true, expected false/);
+      return true;
+    },
+  );
+  await assert.rejects(
+    () =>
+      client.expectReadonly(
+        { kind: "role", role: "TextInput", name: { text: "Email", exact: true, ignore_case: true } },
+        200,
+      ),
+    (err: unknown) => {
+      const timeout = err as GwpWaitTimeout;
+      assert.equal(timeout.state, "be read-only", "the pair member's word");
+      assert.match(timeout.lastEvaluation, /editable is true, expected false/);
+      return true;
+    },
+  );
+  await assert.rejects(
+    () =>
+      client.expectEditable(
+        { kind: "test_id", id: "ghost" },
+        true,
+        200,
+      ),
+    (err: unknown) => {
+      assert.match(
+        (err as GwpWaitTimeout).lastEvaluation,
+        /no match yet \(the set is empty\)/,
+        "the empty set stays pending",
+      );
+      return true;
+    },
+  );
+  await client.ping(); // the spent assertions left the door healthy
+  console.log("✓ expectEditable/expectReadonly: the effective fact + the typed expiry — door healthy (m28's deferred half)");
+
   // --- filtered tree dump: one subtree as data (M13) ---
   const under = await client.treeDumpUnder(
     { kind: "role", role: "Group", name: null },
