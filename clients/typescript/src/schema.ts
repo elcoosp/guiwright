@@ -60,6 +60,8 @@ export const RequestV1 = {
   DescribeAllIdentityState: 23,
   /** §7 trace domain (M97): the archive-control Start/Stop arms — the session records the gwtrace/v1 archive (§12) over any door; the Attach arm is the M18 live feed, unchanged. */
   Trace: 24,
+  /** §8.1 effective read-only fact at set width (m28's deferred half — the m54-family pattern's last uncovered assertion family): the M64 walk payload in, the M68 identity-state row plus the effective editable fact per match out — the kit's to_be_editable / to_be_readonly fact over the door, one round trip. */
+  DescribeAllEditable: 25,
 } as const;
 
 export const ClockV1 = {
@@ -206,6 +208,8 @@ export const ResponseV1 = {
   DescribedAllIdentityState: 26,
   /** §7 trace domain reply (M97): the finalized gwtrace/v1 archive — path + the §12 recorder stats. */
   TraceFile: 27,
+  /** §8.1 effective read-only fact at set width (m28's deferred half): one DescribedEditableNode per match, document order — the M68 row plus the effective editable fact. */
+  DescribedAllEditable: 28,
 } as const;
 
 export const ErrorCode = {
@@ -392,6 +396,18 @@ export interface DescribedIdentityStateNode extends DescribedIdentityNode {
   checked: CheckedState;
 }
 
+/** §8.1 identity row's state facts plus the effective read-only fact (m28's
+ * deferred half): the `DescribedIdentityStateNode` fields plus the
+ * effective editable fact the kit's `to_be_editable` / `to_be_readonly`
+ * rows read — the AccessKit `read_only` flag, the consumer's role rules
+ * and the unsupported-roles set folded into one boolean (never the raw
+ * flag alone). The M68 rows stay byte-pinned; the widening rides its own
+ * domain (the m64 row-widening rule's next link). */
+export interface DescribedEditableNode extends DescribedIdentityStateNode {
+  /** The effective editable fact (M28's read over the door). */
+  editable: boolean;
+}
+
 export type NodeKey =
   | { kind: "accesskit"; tree: string; node: number }  // tree = 32 hex chars (16 bytes)
   | { kind: "logical"; adapter: string; id: number };
@@ -494,7 +510,8 @@ export type GwpRequest =
   | { kind: "describe_all_identity"; selector: Selector }
   | { kind: "describe_identity"; node: NodeKey; generation: number }
   | { kind: "describe_identity_state"; node: NodeKey; generation: number }
-  | { kind: "describe_all_identity_state"; selector: Selector };
+  | { kind: "describe_all_identity_state"; selector: Selector }
+  | { kind: "describe_all_editable"; selector: Selector };
 
 export type Selector =
   | { kind: "role"; role: string; name: TextMatchV1 | null }
@@ -686,4 +703,5 @@ export type GwpResponse =
   | { kind: "described_all_identity"; rows: DescribedIdentityNode[] }
   | ({ kind: "described_identity" } & DescribedIdentityNode)
   | ({ kind: "described_identity_state" } & DescribedIdentityStateNode)
-  | { kind: "described_all_identity_state"; rows: DescribedIdentityStateNode[] };
+  | { kind: "described_all_identity_state"; rows: DescribedIdentityStateNode[] }
+  | { kind: "described_all_editable"; rows: DescribedEditableNode[] };
