@@ -27,14 +27,15 @@ use guiwright_core::Selector;
 use crate::GwpError;
 use crate::count::{CountEval, CountTracker};
 use crate::expect::{
-    ExpectEval, ExpectIdentityEval, ExpectKind, ExpectTracker, StateEval, StateKind, StateTracker,
+    EditableEval, EditableKind, EditableTracker, ExpectEval, ExpectIdentityEval, ExpectKind,
+    ExpectTracker, StateEval, StateKind, StateTracker,
 };
 use crate::schema::{
-    AdapterInfoV1, ClockV1, DescribeAllV1, DescribeV1, DescribedIdentityStateV1,
-    DescribedIdentityV1, DescribedV1, EventKindV1, EventV1, GestureV1, GwpEvent, InputEventV1,
-    InspectV1, MockV1, NodeKeyV1, RequestV1, ResolvedMatchV1, ResponseV1, ResumeCursorV1,
-    ScreenshotV1, SelectorV1, SemActionV1, SnapshotNodeV1, SnapshotV1, SubscribeV1, TextMatchV1,
-    TraceV1, VideoV1, WindowInfoV1, WindowV1,
+    AdapterInfoV1, ClockV1, DescribeAllV1, DescribeV1, DescribedEditableV1,
+    DescribedIdentityStateV1, DescribedIdentityV1, DescribedV1, EventKindV1, EventV1, GestureV1,
+    GwpEvent, InputEventV1, InspectV1, MockV1, NodeKeyV1, RequestV1, ResolvedMatchV1, ResponseV1,
+    ResumeCursorV1, ScreenshotV1, SelectorV1, SemActionV1, SnapshotNodeV1, SnapshotV1, SubscribeV1,
+    TextMatchV1, TraceV1, VideoV1, WindowInfoV1, WindowV1,
 };
 use crate::wait::{Eval, WaitState, WaitTracker};
 use guiwright_core::wait::CountMatch;
@@ -642,6 +643,46 @@ pub trait ClientConn: Send + 'static {
                 ResponseV1::DescribedAllIdentityState { rows } => Ok(rows),
                 other => Err(GwpError::Protocol(format!(
                     "DescribeAllIdentityState answered by {other:?}"
+                ))),
+            }
+        }
+    }
+
+    /// The effective read-only fact at set width (m28's deferred half —
+    /// the m54-family pattern's last uncovered assertion family): every
+    /// current match of `selector` with the effective editable fact the
+    /// M28 read folds (the AccessKit `read_only` flag, the consumer's
+    /// role rules and the unsupported-roles set — the kit's
+    /// `to_be_editable` / `to_be_readonly` rows' fact) riding the
+    /// appended `DescribeAllEditable` domain beside the M68
+    /// identity-state row, one round trip instead of one question per
+    /// row.
+    ///
+    /// **Appended, not reshaped** (the append-only wire discipline): the
+    /// M39/M64/M68 encodings stay byte-pinned, the widening lands as its
+    /// own `DescribeAllEditable`/`DescribedAllEditable` domain reusing
+    /// the `DescribeAll` payload — the m64 payload-reuse rule. The fact
+    /// has no earlier wire row to ride, so this is not a client-side
+    /// derivation over existing rows (the m41 fail-fast rule): a driver
+    /// older than this domain cannot decode the appended request at all
+    /// (the append-only cost every appended domain has carried since
+    /// M3), so there is no fallback derivation. Snapshot semantics,
+    /// unchanged from the `describe_all` family: no strict mode, no
+    /// waiting, an empty set answers an empty list, and the connection's
+    /// window scope narrows the read exactly like
+    /// [`Self::describe_all`].
+    fn describe_all_editable(
+        &mut self,
+        selector: SelectorV1,
+    ) -> impl Future<Output = Result<Vec<DescribedEditableV1>, GwpError>> + Send {
+        async move {
+            match self
+                .request(RequestV1::DescribeAllEditable(DescribeAllV1 { selector }))
+                .await?
+            {
+                ResponseV1::DescribedAllEditable { rows } => Ok(rows),
+                other => Err(GwpError::Protocol(format!(
+                    "DescribeAllEditable answered by {other:?}"
                 ))),
             }
         }
@@ -1690,6 +1731,107 @@ pub trait ClientConn: Send + 'static {
         }
     }
 
+    /// The effective-state assertion, editable form (m28's deferred
+    /// half — the kit's `expect(locator).toBeEditable(...)` over any
+    /// door, the m54-family pattern's last uncovered assertion family):
+    /// the effective editable fact the M28 read folds (the AccessKit
+    /// `read_only` flag plus the consumer's role rules and the
+    /// unsupported-roles set — never the raw flag alone), demanded as
+    /// the one boolean the row carries. The composition rides the m54
+    /// wake loop over the appended `DescribeAllEditable` set read (the
+    /// [`Self::expect_state`] loop shape at effective-state width); the
+    /// M68 identity-state row rides out beside the fact as the
+    /// satisfying handle (the dump-row rule). Every [`ClientConn`] impl
+    /// inherits it.
+    ///
+    /// # Errors
+    ///
+    /// The same boundary as [`Self::expect_text`]: protocol failures
+    /// propagate as-is (a driver older than this domain cannot decode
+    /// the appended request — the append-only cost); a spent budget
+    /// answers [`GwpError::WaitTimeout`] naming `be editable` and the
+    /// fact the last evaluation saw.
+    fn expect_editable(
+        &mut self,
+        selector: SelectorV1,
+        expected: bool,
+        timeout: Duration,
+    ) -> impl Future<Output = Result<DescribedEditableV1, GwpError>> + Send {
+        self.expect_effective(selector, EditableKind::Editable(expected), timeout)
+    }
+
+    /// The effective-state assertion, read-only form (m28's deferred
+    /// half — the kit's `expect(locator).toBeReadonly(...)` pair member
+    /// over any door): the same effective fact demanded false, named for
+    /// the suite's own vocabulary — one evaluator, two words (the kit's
+    /// `to_be_readonly` spelling, the core `Check::ReadOnly` word). The
+    /// same composition; every [`ClientConn`] impl inherits it.
+    ///
+    /// # Errors
+    ///
+    /// The same boundary as [`Self::expect_editable`]: a spent budget
+    /// answers [`GwpError::WaitTimeout`] naming `be read-only` and the
+    /// fact the last evaluation saw.
+    fn expect_readonly(
+        &mut self,
+        selector: SelectorV1,
+        timeout: Duration,
+    ) -> impl Future<Output = Result<DescribedEditableV1, GwpError>> + Send {
+        self.expect_effective(selector, EditableKind::ReadOnly, timeout)
+    }
+
+    /// The shared effective-state assertion composition (m28's deferred
+    /// half): the [`Self::expect_state`] loop shape over the appended
+    /// `DescribeAllEditable` set read — one entry read, event-driven
+    /// re-reads, the subscription window owned and dropped, the typed
+    /// timeout built by [`expire_editable`]. Tree and frame wakes both
+    /// re-decide (the effective fact has no `Stable`-like frame
+    /// discipline); `Log` records are never wakes. An empty set stays
+    /// pending (waitable — nodes stream in, the m54 empty-content
+    /// rule's shape).
+    fn expect_effective(
+        &mut self,
+        selector: SelectorV1,
+        kind: EditableKind,
+        timeout: Duration,
+    ) -> impl Future<Output = Result<DescribedEditableV1, GwpError>> + Send {
+        async move {
+            // The locator string for the timeout line (the kit's render
+            // vocabulary — one conversion, not one per re-read).
+            let rendered = Selector::from(selector.clone()).render();
+
+            // The assertion owns the event filter for its duration, the
+            // wait's rule (a driver that rejects Log-less subscriptions
+            // answers the same `Subscribed` ack every door speaks).
+            self.subscribe(&[EventKindV1::TreeChanged, EventKindV1::FramePresented])
+                .await?;
+
+            let deadline = tokio::time::Instant::from_std(Instant::now() + timeout);
+            let tracker = EditableTracker::new(kind.clone());
+            loop {
+                let rows = self.describe_all_editable(selector.clone()).await?;
+                match tracker.evaluate(&rows) {
+                    EditableEval::Satisfied(row) => {
+                        self.unsubscribe().await?;
+                        return Ok(row);
+                    }
+                    EditableEval::Pending { reason } => {
+                        if tokio::time::Instant::now() >= deadline {
+                            return Err(
+                                expire_editable(self, kind, rendered, timeout, reason).await
+                            );
+                        }
+                        if next_wake(self, deadline).await?.is_none() {
+                            return Err(
+                                expire_editable(self, kind, rendered, timeout, reason).await
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// The shared content-assertion composition (m54): the m42 wait's
     /// loop shape with the [`ExpectTracker`] evaluation — one entry read,
     /// event-driven re-reads, the subscription window owned and dropped,
@@ -2015,6 +2157,27 @@ async fn expire_expect<C: ClientConn + ?Sized>(
 async fn expire_state<C: ClientConn + ?Sized>(
     client: &mut C,
     kind: StateKind,
+    selector: String,
+    timeout: Duration,
+    last: String,
+) -> GwpError {
+    let outcome = GwpError::WaitTimeout {
+        state: kind.state(),
+        selector,
+        timeout_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+        last,
+    };
+    let _ = client.unsubscribe().await;
+    outcome
+}
+
+/// Build the effective-state assertion's typed timeout (m28's deferred
+/// half) and drop its subscription (the wait's cleanup rule) — the
+/// assertion names the state word (`be editable` / `be read-only`), the
+/// locator and the last evaluation (the fact the last evaluation found).
+async fn expire_editable<C: ClientConn + ?Sized>(
+    client: &mut C,
+    kind: EditableKind,
     selector: String,
     timeout: Duration,
     last: String,
