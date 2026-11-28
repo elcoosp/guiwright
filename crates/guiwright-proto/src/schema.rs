@@ -266,6 +266,34 @@ pub enum RequestV1 {
     /// appended after the describe family (discriminant 24); see
     /// [`RequestV1::Video`].
     Trace(TraceV1),
+    /// Describe-all effective-editable read (§8.1's effective read-only
+    /// fact over the §8.2 walk, m28's deferred half — the m54-family
+    /// pattern's last uncovered assertion family: "No wire domain / REPL
+    /// row — the assertion vocabulary stays client-side by design (the
+    /// standing deferred-half shape of the assertion milestones; the
+    /// wire's `Resolve`/`Action` domains never carried `expect`)", the
+    /// shape the m54/m59/m62/m73 stream cashed for content, count,
+    /// identity and the state three): the same non-strict walk as
+    /// [`RequestV1::DescribeAll`] answering rows that carry the
+    /// effective editable fact beside the M68 identity-state row — the
+    /// AccessKit `read_only` flag, the consumer's role rules and the
+    /// unsupported-roles set folded into one boolean (the kit's
+    /// `to_be_editable` / `to_be_readonly` rows' fact, M28). Snapshot
+    /// semantics: the read never waits (hence no `timeout_ms` — an empty
+    /// set answers with an empty list; a client that wants arrivals
+    /// waits and re-reads, the way the kit's snapshot reads compose with
+    /// `wait_for` and the assertions). The connection's window scope
+    /// narrows the walk exactly like [`RequestV1::DescribeAll`]. The
+    /// encodings are byte-pinned (older clients keep their exact
+    /// encodings), so the widening lands as its own appended domain
+    /// reusing the [`DescribeAllV1`] payload — the m64 payload-reuse
+    /// rule; the fact has no earlier wire row to ride, so this is not a
+    /// client-side derivation over existing rows (the m41 fail-fast rule
+    /// applies: a driver older than this domain cannot decode the
+    /// appended request at all). The reply is
+    /// [`ResponseV1::DescribedAllEditable`]. Wire discipline: appended
+    /// after `Trace` (discriminant 25); see [`RequestV1::Video`].
+    DescribeAllEditable(DescribeAllV1),
 }
 
 /// The trace domain's commands (§7, M97): start a session-side
@@ -807,6 +835,21 @@ pub enum ResponseV1 {
         /// The finalized zip's size.
         archive_bytes: u64,
     },
+    /// Describe-all effective-editable reply (§8.1's effective read-only
+    /// fact over the walk, m28's deferred half — the m54-family
+    /// pattern's last uncovered assertion family): one
+    /// [`DescribedEditableV1`] row per match, document order — the
+    /// [`ResponseV1::DescribedAllIdentityState`] rows plus the effective
+    /// editable fact (the m64 row-widening rule's next link: the
+    /// narrower set rows keep their byte-exact M39/M64/M68 encodings,
+    /// the widening lands as its own row per match). An empty set
+    /// answers with an empty list — the set read is total, never an
+    /// error. Append-only wire discipline — see [`RequestV1::Video`].
+    DescribedAllEditable {
+        /// One row per match, document order (the `all()`/`count()`
+        /// ordering).
+        rows: Vec<DescribedEditableV1>,
+    },
 }
 
 /// One node's identity facts ([`ResponseV1::Described`], M36) — the
@@ -969,6 +1012,79 @@ impl From<&DescribedIdentityStateV1> for DescribedIdentityV1 {
             value: row.value.clone(),
             bounds: row.bounds,
             description: row.description.clone(),
+        }
+    }
+}
+
+/// One node's identity facts, state facts and the effective read-only
+/// fact ([`ResponseV1::DescribedAllEditable`], m28's deferred half) —
+/// the M68 [`DescribedIdentityStateV1`] row's fields plus the effective
+/// editable fact the kit's `to_be_editable` / `to_be_readonly` rows
+/// read (the AccessKit `read_only` flag, the consumer's role rules and
+/// the unsupported-roles set folded into one boolean; the M28 read's
+/// effective state, never the raw flag alone). `DescribedIdentityStateV1`
+/// keeps its byte-exact M68 encoding, the append-only rule — the
+/// widening lands as its own row rather than a reshape.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct DescribedEditableV1 {
+    /// The described node — the request's handle, echoed (a row is
+    /// directly usable as the [`RequestV1::Action`] node, the dump-row
+    /// rule).
+    pub node: NodeKeyV1,
+    /// The node's current resolve generation (the handle is live at this
+    /// generation — the guard the boundary enforced).
+    pub generation: u32,
+    /// AccessKit role `Debug` name (`Button`, `TextInput`, …).
+    pub role: String,
+    /// Accessible name, when the node has one.
+    pub name: Option<String>,
+    /// Value (inputs), when the node carries one.
+    pub value: Option<String>,
+    /// Window-relative bounds, physical px (AccessKit convention) — the
+    /// same rect [`ResponseV1::Resolved`] reports.
+    pub bounds: Option<[f64; 4]>,
+    /// Accessible description, when the node carries one — the m38
+    /// read's fact (`description()` only, never the name or the value:
+    /// a value never satisfies a description).
+    pub description: Option<String>,
+    /// The focused fact: the node IS the tree's focus right now (the
+    /// core `Check::Focused` read's shape, `tree.focus()` equality).
+    pub focused: bool,
+    /// The enabled fact: false = the AccessKit `Disabled` state flag set
+    /// (the core `Check::Enabled` / `Check::Disabled` read's shape).
+    pub enabled: bool,
+    /// The checked tri-state beside the not-checkable fact — the
+    /// [`CheckedStateV1`] vocabulary word, never an `Option<bool>` (a
+    /// mixed checkbox is not an unchecked one).
+    pub checked: CheckedStateV1,
+    /// The effective editable fact (M28's read over the door): true
+    /// while `!node.is_read_only()` — the AccessKit `read_only` flag
+    /// plus the consumer's role rules
+    /// (`should_have_read_only_state_by_default` and the read-only-
+    /// supported set), the core `Check::Editable` / `Check::ReadOnly`
+    /// pair's one fact. A button reads false by the role rules, a
+    /// flagged input by the flag — the demand never reads the flag
+    /// alone.
+    pub editable: bool,
+}
+
+impl From<&DescribedEditableV1> for DescribedIdentityStateV1 {
+    /// The M68 row shape: the identity-state row projected off the
+    /// editable row — the projection the m73 state kinds read when they
+    /// evaluate over the wider row (the editable fact rides beside the
+    /// row, never instead of it; the m64 projection chain's next link).
+    fn from(row: &DescribedEditableV1) -> Self {
+        Self {
+            node: row.node.clone(),
+            generation: row.generation,
+            role: row.role.clone(),
+            name: row.name.clone(),
+            value: row.value.clone(),
+            bounds: row.bounds,
+            description: row.description.clone(),
+            focused: row.focused,
+            enabled: row.enabled,
+            checked: row.checked.clone(),
         }
     }
 }
@@ -2444,6 +2560,57 @@ mod tests {
             }),
             27
         );
+        // m28's deferred half (the m54-family pattern's last uncovered
+        // assertion family): the effective-editable walk appends at 25,
+        // the reply at 28 — the M39/M64/M68/M70/M97 encodings stay
+        // byte-pinned ahead of it.
+        assert_eq!(
+            discriminant(&RequestV1::DescribeAllEditable(DescribeAllV1 {
+                selector: SelectorV1::TestId(String::new()),
+            })),
+            25
+        );
+        assert_eq!(
+            discriminant(&ResponseV1::DescribedAllEditable { rows: Vec::new() }),
+            28
+        );
+    }
+
+    /// The effective-editable set read round-trip (m28's deferred half):
+    /// the M39 walk request and the M68 row flattened beside the
+    /// effective editable fact survive postcard both ways.
+    #[test]
+    fn describe_all_editable_roundtrip() {
+        let req = GwpRequest::V1(RequestV1::DescribeAllEditable(DescribeAllV1 {
+            selector: SelectorV1::Role {
+                role: "TextInput".into(),
+                name: None,
+            },
+        }));
+        let bytes = postcard::to_allocvec(&req).expect("encode");
+        let back: GwpRequest = postcard::from_bytes(&bytes).expect("decode");
+        assert_eq!(req, back);
+        let resp = GwpResponse::V1(ResponseV1::DescribedAllEditable {
+            rows: vec![DescribedEditableV1 {
+                node: NodeKeyV1::Logical {
+                    adapter: "test".into(),
+                    id: 12,
+                },
+                generation: 0,
+                role: "TextInput".into(),
+                name: Some("Bio".into()),
+                value: Some("hello".into()),
+                bounds: Some([16.0, 236.0, 136.0, 268.0]),
+                description: None,
+                focused: false,
+                enabled: true,
+                checked: CheckedStateV1::NotCheckable,
+                editable: true,
+            }],
+        });
+        let bytes = postcard::to_allocvec(&resp).expect("encode");
+        let back: GwpResponse = postcard::from_bytes(&bytes).expect("decode");
+        assert_eq!(resp, back);
     }
 
     /// §7 trace domain round-trip (M97): the Start/Stop requests and the
