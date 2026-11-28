@@ -49,10 +49,13 @@ export type { Nth, Selector, TextMatchV1 } from "./schema.ts";
 import { encodeFrame, FrameReader } from "./framing.ts";
 import { renderSelector, WaitTracker, type WaitState } from "./wait.ts";
 import {
+  EditableTracker,
+  editableWord,
   ExpectTracker,
   expectState,
   StateTracker,
   stateWord,
+  type EditableKind,
   type ExpectKind,
   type StateKind,
 } from "./expect.ts";
@@ -60,6 +63,7 @@ import { CountTracker, HAVE_COUNT_STATE, type CountCompare } from "./count.ts";
 import {
   type CheckedState,
   type ClockCmd,
+  type DescribedEditableNode,
   type DescribedIdentityNode,
   type DescribedIdentityStateNode,
   type DescribedNode,
@@ -446,6 +450,32 @@ export class GwpClient {
     const resp = await this.request({ kind: "describe_all_identity_state", selector });
     if (resp.kind !== "described_all_identity_state")
       throw new Error(`expected DescribedAllIdentityState, got ${resp.kind}`);
+    return resp.rows;
+  }
+
+  /** The effective read-only fact at set width (m28's deferred half —
+   * the m54-family pattern's last uncovered assertion family, the Rust
+   * `ClientConn::describe_all_editable` mirrored): every current match
+   * of `selector` with the effective editable fact the M28 read folds
+   * (the AccessKit `read_only` flag, the consumer's role rules and the
+   * unsupported-roles set — the kit's `to_be_editable` /
+   * `to_be_readonly` fact) riding the appended
+   * `DescribeAllEditable`/`DescribedAllEditable` domain beside the M68
+   * identity-state row, one round trip instead of one question per row.
+   * **Appended, not reshaped** (the append-only wire discipline): the
+   * M39/M64/M68 encodings stay byte-pinned, the widening its own domain
+   * reusing the `DescribeAll` payload (the m64 payload-reuse rule). A
+   * driver older than this domain cannot decode the appended request at
+   * all (the append-only cost every appended domain has carried since
+   * M3), so there is no fallback derivation (the m41 fail-fast rule).
+   * Snapshot semantics unchanged: no strict mode, never waiting, an
+   * empty set answers an empty list; the connection's window scope
+   * narrows the walk exactly like `describeAll()`. */
+  async describeAllEditable(selector: Selector): Promise<DescribedEditableNode[]> {
+    this.assertHandshaked();
+    const resp = await this.request({ kind: "describe_all_editable", selector });
+    if (resp.kind !== "described_all_editable")
+      throw new Error(`expected DescribedAllEditable, got ${resp.kind}`);
     return resp.rows;
   }
 
@@ -890,6 +920,111 @@ export class GwpClient {
           // last evaluation.
           await this.unsubscribe().catch(() => undefined);
           throw new GwpWaitTimeout(stateWord(kind), rendered, timeoutMs, answer.reason);
+        }
+      }
+    } catch (err) {
+      // A protocol failure propagates as-is (the m41 fail-fast rule);
+      // the assertion's subscription window drops on the way out.
+      await this.unsubscribe().catch(() => undefined);
+      throw err;
+    }
+  }
+
+  /** The effective-state assertion, editable form (m28's deferred
+   * half's other-language face — the kit's
+   * `expect(locator).toBeEditable(...)` over any door, the Rust
+   * `ClientConn::expect_editable` mirrored, the m75
+   * one-milestone-per-surface pattern carried to the
+   * effective-editable fact): the effective editable fact the M28 read
+   * folds (the AccessKit `read_only` flag plus the consumer's role
+   * rules and the unsupported-roles set — never the raw flag alone),
+   * demanded as the one boolean the row carries. The composition rides
+   * the m54 wake loop over the appended `describeAllEditable()`
+   * re-reads (the m75 `expectState()` loop shape at effective-state
+   * width); the M68 identity-state row rides out beside the fact as the
+   * satisfying handle (the dump-row rule). **No wire change**: the
+   * assertion rides the appended domain byte-for-byte (the codec, the
+   * variant tables and the byte pins already moved with the schema).
+   *
+   * A spent budget rejects with the typed `GwpWaitTimeout`, naming
+   * `be editable` and the fact the last evaluation found. */
+  async expectEditable(
+    selector: Selector,
+    expected: boolean,
+    timeoutMs = 5000,
+  ): Promise<DescribedEditableNode> {
+    return this.expectEffective(selector, "editable", expected, timeoutMs);
+  }
+
+  /** The effective-state assertion, read-only form (m28's deferred
+   * half's other-language face — the kit's `toBeReadonly()` pair member
+   * over any door, the Rust `ClientConn::expect_readonly` mirrored):
+   * the same effective fact demanded false, named for the suite's own
+   * vocabulary — one evaluator, two words (the kit's `to_be_readonly`
+   * spelling, the core `Check::ReadOnly` word). The same composition;
+   * **no wire change**.
+   *
+   * A spent budget rejects with the typed `GwpWaitTimeout`, naming
+   * `be read-only` and the fact the last evaluation found. */
+  async expectReadonly(selector: Selector, timeoutMs = 5000): Promise<DescribedEditableNode> {
+    return this.expectEffective(selector, "readonly", undefined, timeoutMs);
+  }
+
+  /** The shared effective-state assertion composition (m28's deferred
+   * half, the m75 `expectState()` loop shape one read wider): subscribe
+   * (`tree_changed` + `frame_presented`), evaluate the set's head of
+   * the `describeAllEditable()` re-reads, wake on the §7 event channel,
+   * drop the subscription window on both the satisfied and the expiry
+   * path, and propagate protocol failures as-is (the m41 fail-fast
+   * rule). Tree and frame wakes both re-decide (the effective fact has
+   * no `stable`-like frame discipline); `log` records are never wakes.
+   * An empty set stays pending (waitable — nodes stream in, the m54
+   * empty-content rule's shape). */
+  private async expectEffective(
+    selector: Selector,
+    kind: EditableKind,
+    expected: boolean | undefined,
+    timeoutMs: number,
+  ): Promise<DescribedEditableNode> {
+    this.assertHandshaked();
+    await this.subscribe(["tree_changed", "frame_presented"]);
+
+    const rendered = renderSelector(selector);
+    const deadline = Date.now() + timeoutMs;
+    const tracker =
+      kind === "editable"
+        ? new EditableTracker("editable", expected as boolean)
+        : new EditableTracker("readonly");
+    try {
+      for (;;) {
+        const rows = await this.describeAllEditable(selector);
+        const answer = tracker.evaluate(rows);
+        if (answer.done) {
+          await this.unsubscribe();
+          return answer.row;
+        }
+        // The event race, the m54 shape: a tree or frame wake re-decides
+        // the whole read, `log` records are never wakes, and a spent
+        // budget ends the assertion — the expiry path below. The m44
+        // read-half contract makes the cancelled read harmless on the
+        // wire.
+        let woke = false;
+        while (!woke) {
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) break;
+          const event = await this.nextEventWithin(remaining);
+          if (event === null) break;
+          if (event.kind === "tree_changed" || event.kind === "frame_presented") {
+            woke = true;
+          }
+          // `log` records: not a wake — keep waiting.
+        }
+        if (!woke) {
+          // Best-effort cleanup (the Rust `expire_editable()` shape),
+          // then the typed timeout naming the assertion, the locator and
+          // the last evaluation.
+          await this.unsubscribe().catch(() => undefined);
+          throw new GwpWaitTimeout(editableWord(kind), rendered, timeoutMs, answer.reason);
         }
       }
     } catch (err) {
