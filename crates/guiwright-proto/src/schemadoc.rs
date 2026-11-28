@@ -43,8 +43,11 @@ const fn v(index: u64, name: &'static str, payload: &'static str) -> Variant {
 /// fact set at handle width), `DescribeIdentityState` follows
 /// `DescribeIdentity` (M68, the state facts' widening) and
 /// `DescribeAllIdentityState` follows `DescribeIdentityState` (M70,
-/// the state facts at set width); `Trace` follows the describe family
-/// (M97, the §7 archive-control arms); the pinning tests enforce the order.
+/// the state facts at set width) and `DescribeAllEditable` follows
+/// `DescribeAllIdentityState` (m28's deferred half, the effective
+/// read-only fact at set width); `Trace` follows the describe family
+/// (M97, the §7 archive-control arms); the pinning tests enforce the
+/// order.
 const REQUESTS: &[Variant] = &[
     v(0, "Hello", "{ proto_version: u32 varint, agent: string }"),
     v(1, "Ping", "—"),
@@ -119,6 +122,11 @@ const REQUESTS: &[Variant] = &[
         "Trace",
         "TraceV1 (see domains.trace) — the §7 archive-control Start/Stop arms (M97); the Attach arm is the M18 live feed (domains.subscribe + the viewer's LiveFeed), unchanged",
     ),
+    v(
+        25,
+        "DescribeAllEditable",
+        "{ selector: SelectorV1 } — the same walk carrying the effective editable fact beside the identity four, the description fact and the state three (m28's deferred half — the m54-family pattern's last uncovered assertion family: the kit's to_be_editable / to_be_readonly rows over the door) → DescribedAllEditable; the M39/M64/M68 encodings stay byte-pinned, the widening is its own domain reusing the DescribeAll payload — one round trip instead of one editable question per row",
+    ),
 ];
 
 /// The response table, in wire order. Append-only: `VideoFile` follows
@@ -130,8 +138,9 @@ const REQUESTS: &[Variant] = &[
 /// M39 `DescribedAll` reply at 22, the M64 `DescribedAllIdentity`
 /// reply at 23, the M66 `DescribedIdentity` reply at 24, the M68
 /// `DescribedIdentityState` reply at 25, the M70
-/// `DescribedAllIdentityState` reply at 26 and the M97 `TraceFile`
-/// reply at 27.
+/// `DescribedAllIdentityState` reply at 26, the M97 `TraceFile`
+/// reply at 27 and the m28-deferred-half `DescribedAllEditable`
+/// reply at 28.
 const RESPONSES: &[Variant] = &[
     v(
         0,
@@ -236,6 +245,11 @@ const RESPONSES: &[Variant] = &[
         27,
         "TraceFile",
         "{ path: string, events: u64 varint, frames: u64 varint, records_dropped: u64 varint, archive_bytes: u64 varint } — the finalized gwtrace/v1 archive (M97, §12): the path the client-owned dir landed the file at plus the recorder stats naming what the archive carries (the event rows, the hash-deduped frame set, the ring pressure, the zip size)",
+    ),
+    v(
+        28,
+        "DescribedAllEditable",
+        "{ rows: seq<DescribedEditableV1 { node: NodeKeyV1, generation: u32 varint, role: string, name: option<string>, value: option<string>, bounds: option<[f64; 4]>, description: option<string>, focused: bool, enabled: bool, checked: CheckedStateV1 (see domains.checked_state), editable: bool }> } — the same walk's rows carrying the effective editable fact beside the identity four, the description fact and the state three (m28's deferred half, the m54-family pattern's last uncovered assertion family); document order, an empty set answers with an empty list",
     ),
 ];
 
