@@ -36,6 +36,7 @@
 
 import type {
   CheckedState,
+  DescribedEditableNode,
   DescribedIdentityNode,
   DescribedIdentityStateNode,
   DescribedNode,
@@ -299,6 +300,79 @@ export class StateTracker {
     return {
       done: false,
       reason: `focused is ${head.focused}, expected true`,
+    };
+  }
+}
+
+/** The editable-assertion vocabulary (m28's deferred half's
+ * other-language face — the kit's `to_be_editable` / `to_be_readonly`
+ * rows over any door, the Rust seam's `EditableKind` mirrored, the m75
+ * one-milestone-per-surface pattern carried to the effective-editable
+ * fact): a client-side vocabulary, never serialized — the assertion
+ * composes the m54 wake loop with the appended `DescribeAllEditable`
+ * set read (`describeAllEditable()` re-reads) byte-for-byte, the
+ * `StateKind` rule. The demand is one word: the effective editable fact
+ * the M28 read folds (flag + role rules + unsupported roles), never the
+ * raw flag. */
+export type EditableKind = "editable" | "readonly";
+
+/** The static state word the typed timeout names (the Rust
+ * `EditableKind::state()` wording — the kit's `to_be_*` shape carried
+ * over the wire, the core check vocabulary's own words). */
+export function editableWord(kind: EditableKind): string {
+  return kind === "editable" ? "be editable" : "be read-only";
+}
+
+/** One evaluation step's answer for the editable kinds: either the fact
+ * holds — carrying the `DescribedEditableNode` row that satisfied it (a
+ * directly usable `action()` node, the dump-row rule) — or the reason it
+ * is still pending, which becomes the timeout error's last-evaluation
+ * line. */
+export type EditableEval =
+  | { done: true; row: DescribedEditableNode }
+  | { done: false; reason: string };
+
+/** The row-set evaluator behind `GwpClient.expectEditable()` /
+ * `expectReadonly()` (the Rust `EditableTracker` mirrored row-for-row,
+ * the m75 evaluator shape at effective-state width). Feed it fresh
+ * describe-all-editable rows after every wake and it answers the
+ * assertion; the evaluator carries no cross-wake state (the effective
+ * fact has no `stable`-like frame discipline — every wake re-decides
+ * the whole read). */
+export class EditableTracker {
+  private readonly kind: EditableKind;
+  private readonly wanted: boolean | undefined;
+
+  /** A tracker for one assertion, in the kind and demand it asserts:
+   * the `editable` kind carries the boolean the row's fact is demanded
+   * as (`true` the positive form, `false` the `not()` negative's
+   * positive form — one word, two demands), the `readonly` kind nothing
+   * (the pair-member spelling — the same fact demanded false, named for
+   * the suite's own vocabulary). */
+  constructor(kind: "editable", wanted: boolean);
+  constructor(kind: "readonly");
+  constructor(kind: EditableKind, wanted?: boolean) {
+    this.kind = kind;
+    this.wanted = wanted;
+  }
+
+  /** Evaluate one row set: the set's head answers by the kind's read
+   * (the m54 rule — document order, first row); an empty set stays
+   * pending (waitable — nodes stream in, Playwright parity). The
+   * boolean is demanded exactly, the pair member demanding the same
+   * fact false under its own word. */
+  evaluate(rows: DescribedEditableNode[]): EditableEval {
+    const head = rows[0];
+    if (head === undefined) {
+      return { done: false, reason: "no match yet (the set is empty)" };
+    }
+    const wanted = this.kind === "editable" ? (this.wanted as boolean) : false;
+    if (head.editable === wanted) {
+      return { done: true, row: head };
+    }
+    return {
+      done: false,
+      reason: `editable is ${head.editable}, expected ${wanted}`,
     };
   }
 }
