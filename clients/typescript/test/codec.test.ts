@@ -116,6 +116,14 @@ test("golden manifest is the expected shape", () => {
     "the M70 set-width identity-state reply is pinned",
   );
   assert.ok(
+    golden.requests.some((v: any) => v.name === "describe_all_editable_inputs"),
+    "the m28-deferred-half effective-editable request is pinned",
+  );
+  assert.ok(
+    golden.responses.some((v: any) => v.name === "described_all_editable_inputs"),
+    "the m28-deferred-half effective-editable reply is pinned",
+  );
+  assert.ok(
     golden.requests.some((v: any) => v.name === "action_select_option"),
     "the m89 select-vocabulary request is pinned",
   );
@@ -463,7 +471,6 @@ test("the vendored schema copy matches the compiled variant tables", () => {
   const requests = schema.requests;
   assert.equal(names(requests), [...Array(requests.length).keys()].join(","));
   assert.deepEqual(byName(requests).slice(-15), [
-    "Video",
     "Window",
     "Gesture",
     "Screenshot",
@@ -478,6 +485,7 @@ test("the vendored schema copy matches the compiled variant tables", () => {
     "DescribeIdentityState",
     "DescribeAllIdentityState",
     "Trace",
+    "DescribeAllEditable",
   ]);
   assert.deepEqual(
     Object.values(RequestV1),
@@ -486,7 +494,6 @@ test("the vendored schema copy matches the compiled variant tables", () => {
 
   const responses = schema.responses;
   assert.deepEqual(byName(responses).slice(-16), [
-    "Windows",
     "WindowUsed",
     "GestureDone",
     "Shot",
@@ -502,6 +509,7 @@ test("the vendored schema copy matches the compiled variant tables", () => {
     "DescribedIdentityState",
     "DescribedAllIdentityState",
     "TraceFile",
+    "DescribedAllEditable",
   ]);
   assert.deepEqual(
     Object.values(ResponseV1),
