@@ -30,6 +30,7 @@ use crate::adapter::{
 use crate::clock::{ClockReport, ClockService, LedgerCommand};
 use crate::gesture::{Gesture, codegen_call, codegen_event_call, codegen_line, synthesize};
 use crate::seams::SeamRegistry;
+use guiwright_trace::schema::{KeyFact, PointerFact};
 use guiwright_trace::video::{VideoOptions, VideoRecorder, VideoSummary};
 use guiwright_trace::{AdapterRecord, TraceFile, TraceOptions, TraceRecorder};
 
@@ -253,12 +254,13 @@ pub struct TreeDump {
     pub nodes: Vec<SnapshotNode>,
 }
 
-/// PNG-encode a captured frame, optionally cropping it first (the §10
-/// element path). Shared by [`Session::screenshot_window`] and
-/// [`Session::screenshot_element`]; errors keep the capture context.
-fn encode_frame_png(
+/// Encode a captured frame through one codec, optionally cropping it
+/// first (the §10 element path). Shared by [`Session::screenshot_window`]
+/// and [`Session::screenshot_element`]; errors keep the capture context.
+fn encode_frame(
     frame: &crate::adapter::FrameRef,
     crop: Option<(u32, u32, u32, u32)>,
+    codec: guiwright_shot::codec::FrameCodec,
 ) -> Result<Vec<u8>, CoreError> {
     let pixels = frame.pixels.as_ref().ok_or(CoreError::Unsupported(
         "screenshot (adapter returned a frame without pixels, §6.2)",
@@ -273,8 +275,19 @@ fn encode_frame_png(
             .map_err(|e| CoreError::other(format!("element crop failed (§10): {e}")))?,
         None => image,
     };
-    guiwright_shot::codec::encode_png(&cropped)
-        .map_err(|e| CoreError::other(format!("shot PNG encode failed: {e}")))
+    codec
+        .encode(&cropped)
+        .map_err(|e| CoreError::other(format!("shot {codec:?} encode failed: {e}")))
+}
+
+/// PNG-encode a captured frame, optionally cropping it first (the §10
+/// screenshot paths stay PNG: baselines are renderer-suffixed `.png`
+/// baselines, the §10 bless/diff flow rides them).
+fn encode_frame_png(
+    frame: &crate::adapter::FrameRef,
+    crop: Option<(u32, u32, u32, u32)>,
+) -> Result<Vec<u8>, CoreError> {
+    encode_frame(frame, crop, guiwright_shot::codec::FrameCodec::Png)
 }
 
 /// Fold a diff summary's node keys to the recorder's node-id rows
@@ -283,6 +296,57 @@ fn encode_frame_png(
 /// (`node_id`'s normalization).
 fn diff_ids(keys: &[NodeKey]) -> Vec<u64> {
     keys.iter().map(|key| node_id(key).0).collect()
+}
+
+/// The §12 ghost-replay facts of one input event — the structured data
+/// half (`PointerFact`/`KeyFact`) plus the row's human detail string. The
+/// viewer's input replay reads the facts, never the prose.
+fn input_facts(ev: &InputEvent) -> (Option<PointerFact>, Option<KeyFact>, String) {
+    match ev {
+        InputEvent::PointerDown { x, y, .. } => (
+            Some(PointerFact {
+                x: *x,
+                y: *y,
+                pressed: true,
+            }),
+            None,
+            format!("pointer down ({x}, {y})"),
+        ),
+        InputEvent::PointerUp { x, y, .. } => (
+            Some(PointerFact {
+                x: *x,
+                y: *y,
+                pressed: false,
+            }),
+            None,
+            format!("pointer up ({x}, {y})"),
+        ),
+        InputEvent::PointerMove { x, y } => (
+            Some(PointerFact {
+                x: *x,
+                y: *y,
+                pressed: false,
+            }),
+            None,
+            format!("pointer move ({x}, {y})"),
+        ),
+        InputEvent::Wheel { dx, dy } => (None, None, format!("wheel ({dx}, {dy})")),
+        InputEvent::KeyDown { key, .. } => (
+            None,
+            Some(KeyFact { key: key.clone() }),
+            format!("key down {key}"),
+        ),
+        InputEvent::KeyUp { key, .. } => (
+            None,
+            Some(KeyFact { key: key.clone() }),
+            format!("key up {key}"),
+        ),
+        InputEvent::TextInput { text } => (
+            None,
+            Some(KeyFact { key: text.clone() }),
+            format!("text {text}"),
+        ),
+    }
 }
 
 /// The `GestureDone` detail line: positions and event count, matching the
@@ -516,11 +580,20 @@ impl<A: FrameworkAdapter> Session<A> {
         if self.trace.is_some() {
             let caps = self.adapter.meta().caps;
             if caps.last_frame || caps.render_frame {
+                // The archive's codec routes the encode (§10): png by
+                // default, webp-lossless when the options name it — the
+                // recorder's tag is the single source of truth.
+                let codec = self
+                    .trace
+                    .as_ref()
+                    .map(guiwright_trace::TraceRecorder::frame_codec);
                 for stamp in &outcome.frames {
                     let frame = self.adapter.last_frame();
-                    let png = frame.as_ref().and_then(|f| encode_frame_png(f, None).ok());
-                    if let (Some(rec), Some(png)) = (self.trace.as_mut(), png) {
-                        rec.frame(stamp.seq, stamp.hash, png);
+                    let encoded = codec
+                        .zip(frame.as_ref())
+                        .and_then(|(c, f)| encode_frame(f, None, c).ok());
+                    if let (Some(rec), Some(encoded)) = (self.trace.as_mut(), encoded) {
+                        rec.frame(stamp.seq, stamp.hash, encoded);
                     }
                 }
             }
@@ -755,6 +828,10 @@ impl<A: FrameworkAdapter> Session<A> {
         if let Some(handle) = window {
             options = options.with_window(handle);
         }
+        // The §10 codec knob rides the environment the dir knob rides:
+        // `GUIWRIGHT_TRACE_CODEC=webp` records the frame set lossless-webp
+        // (`meta.frame_codec` tags it); the default stays png.
+        options = options.with_frame_codec(guiwright_shot::codec::FrameCodec::from_env());
         // The §12 `logs.ndjson` tee: while the archive records, the
         // session thread's `tracing` records land in it — the layer
         // `guiwright-trace` has shipped since the first archive cut, now
@@ -1617,8 +1694,19 @@ impl<A: FrameworkAdapter> Session<A> {
         } else {
             Vec::new()
         };
+        // The §12 ghost-replay facts: one row per input event, the
+        // structured pointer/key facts beside the prose.
+        let facts: Vec<_> = events.iter().map(input_facts).collect();
         self.inject(events, &target)?;
         self.pump();
+        let frame = self.frame_seq;
+        if self.trace.is_some() {
+            for (pointer, key, detail) in &facts {
+                if let Some(rec) = self.trace.as_mut() {
+                    rec.input_event(frame, "input", detail.clone(), *pointer, key.clone());
+                }
+            }
+        }
         for (surface, call) in recorded {
             let line = codegen_line(surface, &call, window);
             self.codegen_input_line(line, None);
@@ -1644,8 +1732,20 @@ impl<A: FrameworkAdapter> Session<A> {
         }
         let target = self.input_target(window)?;
         let count = events.len();
+        // The §12 ghost-replay facts ride the synthesized batch: the
+        // pointer path (move/down/up per the pacing synthesis) and the
+        // key beats land as fact rows on the applied frame.
+        let facts: Vec<_> = events.iter().map(input_facts).collect();
         self.inject(&events, &target)?;
         self.pump();
+        let frame = self.frame_seq;
+        if self.trace.is_some() {
+            for (pointer, key, detail) in &facts {
+                if let Some(rec) = self.trace.as_mut() {
+                    rec.input_event(frame, "gesture", detail.clone(), *pointer, key.clone());
+                }
+            }
+        }
         // §13 over §9: the applied gesture records as kit code (the
         // promise the semantic-action path carried since M0 — raw input is
         // recorded in the gesture milestone). Recorded only after the
