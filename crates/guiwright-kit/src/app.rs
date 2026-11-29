@@ -1101,6 +1101,10 @@ impl<A: FrameworkAdapter> App<A> {
         if let Some(handle) = window {
             options = options.with_window(handle);
         }
+        // The §10 codec knob (the driver's rule): `GUIWRIGHT_TRACE_CODEC=
+        // webp` records the archive's frame set lossless-webp; the default
+        // stays png.
+        let options = options.with_frame_codec(guiwright_shot::codec::FrameCodec::from_env());
         let (trace, guard) = start_recorder_with_logs(options);
         self.trace = trace;
         self.trace_log_guard = guard;
