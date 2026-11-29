@@ -137,7 +137,7 @@ Plus `clients/typescript` — the TypeScript client with the same vocabulary.
 | `expect().toHaveCount` / `count()`                                            | `to_have_count(n)` / `count()`                                                       | the strict-mode escape hatch — waitable in both directions, `count()` a snapshot read (M22); over any door as the client seam's count rows (m59) and the REPL `assert count` row (m61) |
 | —                                                                             | `to_have_count_greater_than` / `to_have_count_less_than`                             | one-sided count comparators, compose with `.not()` (M25 extension)                                      |
 | `expect().not()`                                                              | `.not().to_*()`                                                                      | one `NotWaiter` decorator inverts the whole vocabulary; strict-mode violations still fail (M24)         |
-| `expect().toBeEditable`                                                       | `to_be_editable` / **`to_be_readonly`**                                              | the consumer's effective read-only state — flag, role defaults, unsupported roles (M28 extension)       |
+| `expect().toBeEditable`                                                       | `to_be_editable` / **`to_be_readonly`**                                              | the consumer's effective read-only state — flag, role defaults, unsupported roles (M28); the fact rides any door too — the client seam's `expect_editable` / `expect_readonly` rows, the REPL `assert editable` row and the TS `expectEditable()` / `expectReadonly()`                                |
 | `locator.waitFor(state)`                                                      | `wait_for(state)`                                                                    | `attached` / `visible` / `hidden` / `stable` (M21); the TS `waitFor()` carries the same wait over any door (M45)                                                        |
 | `locator.all()`                                                               | `all(\|item\| …)`                                                                    | document order, each match an nth-pinned locator handed to the visitor — the borrow-and-act shape (M26) |
 | `locator.allTextContents()`                                                   | `all_text_contents()`                                                                | one snapshot read per set: document order, the same text the text locators match (M29); the REPL `texts` row (M40) and the TS `allTextContents()` (M41) carry the same read over the describe-all round trip |
@@ -273,8 +273,13 @@ count, the typed timeout printed verbatim),
 `assert enabled <get-args…> is enabled|disabled` / `assert focused <get-args…>` (the
 m73 state assertions' interactive half, m74 — the m68 four-way word demanded exactly,
 the focus row taking no expectation: the fact itself is the demand),
+`assert editable <get-args…> is editable|readonly` (the m28 pair's interactive half —
+the client seam's `expect_editable` / `expect_readonly` rows riding the same grammar,
+the effective read-only fact demanded exactly),
 `events on | off` (pushed tree diffs, frames and an opt-in `tracing` log tail — seq numbers
-expose any gap a slow consumer misses), and video.
+expose any gap a slow consumer misses; a reconnecting viewer re-attaches with
+`SubscribeV1::Resume`, the cursor its previous connection's seqs fill — the live feed's
+`resume_cursor()` carries it, §7), and video.
 
 <details><summary><b>Remote client in Rust</b></summary>
 
