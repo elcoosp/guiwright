@@ -127,6 +127,7 @@ mod tests {
             scale: 1.0,
             frame_budget_bytes: 1 << 20,
             ring_capacity: 256,
+            frame_codec: guiwright_shot::codec::FrameCodec::Png,
         };
         let (recorder, sink) = crate::recorder::TraceRecorder::start_with_sink(options);
         let layer = TraceLogLayer::new(sink);
