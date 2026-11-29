@@ -28,8 +28,9 @@ pub struct TimelineTick {
     pub events: Vec<ArchiveEvent>,
     /// Clock jump that settled at this frame (last wins, §12 `clock.bin`).
     pub clock_command: Option<String>,
-    /// `true` when a frame payload is stored for this tick.
-    pub has_png: bool,
+    /// `true` when a frame payload is stored for this tick (any codec
+    /// the archive's `frame_codec` tag names — §10 png or webp).
+    pub has_frame: bool,
 }
 
 /// The resolved tree view at a frame.
@@ -74,7 +75,7 @@ pub struct Timeline {
 
 impl Timeline {
     pub fn from_archive(archive: &TraceArchive) -> Self {
-        let stored_png = archive.frames_png_keys();
+        let stored_frames = archive.frames_keys();
         Self::build(
             archive.meta.test.clone(),
             &archive.events,
@@ -82,7 +83,7 @@ impl Timeline {
             archive.diffs.clone(),
             &archive.frame_index,
             &archive.clock,
-            &stored_png,
+            &stored_frames,
         )
     }
 
@@ -91,7 +92,7 @@ impl Timeline {
     /// into [`ArchiveParts`] and hands them here, reusing the archive
     /// timeline's tick-union and snapshot+diffs resolution unchanged.
     pub fn from_parts(test: impl Into<String>, parts: ArchiveParts) -> Self {
-        let png_keys: BTreeSet<u64> = parts.frames.keys().copied().collect();
+        let frame_keys: BTreeSet<u64> = parts.frames.keys().copied().collect();
         Self::build(
             test.into(),
             &parts.events,
@@ -99,7 +100,7 @@ impl Timeline {
             parts.diffs,
             &parts.frame_index,
             &parts.clock,
-            &png_keys,
+            &frame_keys,
         )
     }
 
@@ -114,7 +115,7 @@ impl Timeline {
         diffs: Vec<guiwright_trace::schema::TreeDiffRecord>,
         frame_index: &[guiwright_trace::schema::FrameIndexEntry],
         clock: &[guiwright_trace::schema::ClockJump],
-        stored_png: &BTreeSet<u64>,
+        stored_frames: &BTreeSet<u64>,
     ) -> Self {
         // Events grouped by their frame stamp.
         let mut events_by_frame: BTreeMap<u64, Vec<ArchiveEvent>> = BTreeMap::new();
@@ -138,7 +139,7 @@ impl Timeline {
         all_frames.extend(events_by_frame.keys().copied());
         all_frames.extend(clock_by_frame.keys().copied());
         all_frames.extend(snapshots.keys().copied());
-        all_frames.extend(stored_png.iter().copied());
+        all_frames.extend(stored_frames.iter().copied());
         // Diff frames belong on the axis too — a removal changes the tree
         // even when the frame produced no new payload.
         all_frames.extend(diffs.iter().map(|d| d.frame_seq));
@@ -150,7 +151,7 @@ impl Timeline {
                 hash: index_hashes.get(&seq).copied(),
                 events: events_by_frame.remove(&seq).unwrap_or_default(),
                 clock_command: clock_by_frame.get(&seq).cloned(),
-                has_png: stored_png.contains(&seq),
+                has_frame: stored_frames.contains(&seq),
             })
             .collect();
 
@@ -403,6 +404,8 @@ mod tests {
                         frame_seq: 7,
                         kind: "click".into(),
                         detail: "click".into(),
+                        pointer: None,
+                        key: None,
                     },
                     ArchiveEvent {
                         seq: 2,
@@ -410,6 +413,8 @@ mod tests {
                         frame_seq: 8,
                         kind: "clock".into(),
                         detail: "FastForward".into(),
+                        pointer: None,
+                        key: None,
                     },
                 ],
                 logs: vec![],
