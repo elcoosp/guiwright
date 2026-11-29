@@ -60,6 +60,11 @@ pub struct MockAdapter {
     /// a test can observe what landed without owning the session (the
     /// `with_shared_scripts` pattern).
     shared_input_log: Option<InputLog>,
+    /// Action-coupled widget mutations: the updates a successful `act` on
+    /// the node delivers at the action's own frame — the real-adapter
+    /// shape (a widget mutation is caused by the action and lands with its
+    /// frame), which the shared script channel cannot order deterministically.
+    action_updates: Vec<(NodeId, accesskit::TreeUpdate)>,
     /// The last inspector overlay plan (§13, M8): what `show_overlay`
     /// received, in order — tests assert on exactly what an adapter would
     /// composite at present time. `None` = no overlay session (or it was
@@ -138,6 +143,7 @@ impl MockAdapter {
             events: Vec::new(),
             window_events: Vec::new(),
             shared_input_log: None,
+            action_updates: Vec::new(),
             overlay: None,
         }
     }
@@ -147,6 +153,20 @@ impl MockAdapter {
     /// remote sessions (the server spawns a session thread).
     pub fn with_state(mut self, state: impl std::any::Any + Send) -> Self {
         self.state = Some(Box::new(state));
+        self
+    }
+
+    /// Couple a widget mutation to an action (the real-adapter shape): a
+    /// successful `act` on `node` delivers `update` at the action's own
+    /// frame — the fact move a real widget carries when the semantic
+    /// action lands (the §7 `StateChange` contract's "the wire `Action`
+    /// path's check vocabulary landed and the tri-state actually moved").
+    /// The shared script channel cannot order a move inside the action's
+    /// pump window — every pump drains it, the idle tick included — so
+    /// this is the deterministic form of the same scenario. One-shot per
+    /// entry; a failed action moves nothing (the codegen rule).
+    pub fn with_action_update(mut self, node: NodeId, update: accesskit::TreeUpdate) -> Self {
+        self.action_updates.push((node, update));
         self
     }
 
@@ -385,10 +405,23 @@ impl FrameworkAdapter for MockAdapter {
                 applied_at_frame: frame,
                 detail,
             }),
-            None => Ok(ActionOutcome {
-                applied_at_frame: self.seq,
-                detail: default_detail(&action),
-            }),
+            None => {
+                // The action-coupled mutation lands with the action's own
+                // frame (a failed action moves nothing — the codegen rule).
+                let mut rest = Vec::new();
+                for (acted, update) in std::mem::take(&mut self.action_updates) {
+                    if acted == node {
+                        self.updates.push_back(update);
+                    } else {
+                        rest.push((acted, update));
+                    }
+                }
+                self.action_updates = rest;
+                Ok(ActionOutcome {
+                    applied_at_frame: self.seq,
+                    detail: default_detail(&action),
+                })
+            }
         }
     }
 
