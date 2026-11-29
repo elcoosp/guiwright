@@ -37,6 +37,9 @@ tempfile.workspace = true
 # `zip` / `guiwright-proto` / `tokio` are already dependencies; only the
 # test-only extras are declared here.
 guiwright-driver.workspace = true
+# The §10 webp-frame routing test encodes through the same seam the
+# recorder rides (shot's FrameCodec).
+guiwright-shot.workspace = true
 accesskit.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
 
