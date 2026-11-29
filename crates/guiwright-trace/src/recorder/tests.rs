@@ -23,6 +23,7 @@ fn options(path: std::path::PathBuf) -> TraceOptions {
         scale: 2.0,
         frame_budget_bytes: 4 * 1024, // tiny budget → eviction is exercised
         ring_capacity: 64,
+        frame_codec: guiwright_shot::codec::FrameCodec::Png,
     }
 }
 
@@ -311,4 +312,149 @@ fn a_pre_tag_meta_still_deserializes() {
     )
     .expect("the pre-tag meta parses");
     assert_eq!(meta.window, None, "the absent tag reads as unscoped");
+}
+
+/// §10 "Output: PNG (lossless) or WebP-lossless for trace frames": the
+/// codec tag routes the archive's frame set *and* stamps `meta.frame_codec`
+/// — a webp-tagged recorder names `frames/<seq>.webp`, keeps the
+/// hash-dedup and eviction discipline, and the stored bytes decode back
+/// lossless through the same codec seam.
+#[test]
+fn a_webp_frame_codec_names_and_stamps_the_archive() {
+    use guiwright_shot::codec::{decode_webp, encode_webp};
+
+    let img = guiwright_shot::Image::solid(8, 8, [4, 90, 200, 255]);
+    let webp = encode_webp(&img).expect("webp encode");
+
+    let dir = tempfile::tempdir().expect("tmp");
+    let path = dir.path().join("webp_frames.zip");
+    let mut opts = options(path);
+    opts.frame_codec = guiwright_shot::codec::FrameCodec::Webp;
+    let mut rec = TraceRecorder::start(opts);
+    rec.frame(1, 0x2000, webp.clone());
+    rec.frame(2, 0x2000, webp); // same hash → deduped
+    let file = rec.stop().expect("stop");
+    assert_eq!(file.stats.frames, 1, "identical hash skipped");
+    assert_eq!(file.stats.frames_deduped, 1);
+
+    let bytes = std::fs::read(&file.path).expect("zip");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("zip");
+    assert!(
+        archive.by_name("frames/1.webp").is_ok(),
+        "the webp frame rides its own extension"
+    );
+    assert!(
+        archive.by_name("frames/1.png").is_err(),
+        "no png name leaks under a webp tag"
+    );
+
+    let meta: serde_json::Value =
+        serde_json::from_slice(&member_bytes(&mut archive, "meta.json")).expect("meta json");
+    assert_eq!(meta["frame_codec"], "webp", "the tag names the codec");
+
+    let stored = member_bytes(&mut archive, "frames/1.webp");
+    let back = decode_webp(&stored).expect("webp decode");
+    assert_eq!(back, img, "lossless: the archive's pixels return exactly");
+}
+
+/// The default codec stays PNG (the pre-webp archives' byte-stable
+/// shape): `TraceOptions::new` names `FrameCodec::Png`, so every
+/// existing archive and test pin is untouched.
+#[test]
+fn the_default_frame_codec_stays_png() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let options = TraceOptions::new(
+        dir.path().join("d.zip"),
+        "t",
+        AdapterRecord {
+            name: "egui".into(),
+            framework: "egui".into(),
+            framework_version: "0.37.0".into(),
+        },
+    );
+    assert_eq!(options.frame_codec, guiwright_shot::codec::FrameCodec::Png);
+}
+
+/// §12 "input replay overlay (ghost cursor/keys)": the ghost replay reads
+/// *structured* pointer/key facts off the event line — the human detail
+/// string stays for the events panel, the facts drive the cursor.
+#[test]
+fn input_facts_ride_the_event_line() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let path = dir.path().join("facts.zip");
+    let mut rec = TraceRecorder::start(options(path));
+    rec.input_event(
+        1,
+        "input",
+        "pointer move (12, 8)",
+        Some(crate::schema::PointerFact {
+            x: 12.0,
+            y: 8.0,
+            pressed: false,
+        }),
+        None,
+    );
+    rec.input_event(
+        1,
+        "input",
+        "key Enter",
+        None,
+        Some(crate::schema::KeyFact {
+            key: "Enter".into(),
+        }),
+    );
+    let file = rec.stop().expect("stop");
+
+    let bytes = std::fs::read(&file.path).expect("zip");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("zip");
+    let events = String::from_utf8(member_bytes(&mut archive, "events.ndjson")).expect("utf8");
+    let lines: Vec<serde_json::Value> = events
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("ndjson line"))
+        .collect();
+    assert_eq!(lines.len(), 2, "one row per input event");
+    assert_eq!(lines[0]["pointer"]["x"], 12.0);
+    assert_eq!(lines[0]["pointer"]["y"], 8.0);
+    assert_eq!(lines[0]["pointer"]["pressed"], false);
+    assert!(lines[0].get("key").is_none(), "no key fact invented");
+    assert_eq!(lines[1]["key"]["key"], "Enter");
+    assert!(
+        lines[1].get("pointer").is_none(),
+        "no pointer fact invented"
+    );
+}
+
+/// The plain `event` rows (actions, protocol calls) carry no fact keys —
+/// the archive's pre-facts shape is byte-stable.
+#[test]
+fn plain_events_carry_no_fact_keys() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let path = dir.path().join("plain.zip");
+    let mut rec = TraceRecorder::start(options(path));
+    rec.event(1, "action", "click @ (12, 8)");
+    let file = rec.stop().expect("stop");
+
+    let bytes = std::fs::read(&file.path).expect("zip");
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).expect("zip");
+    let events = String::from_utf8(member_bytes(&mut archive, "events.ndjson")).expect("utf8");
+    let line: serde_json::Value =
+        serde_json::from_str(events.lines().next().expect("one line")).expect("ndjson");
+    assert!(
+        line.get("pointer").is_none(),
+        "no pointer key on plain rows"
+    );
+    assert!(line.get("key").is_none(), "no key key on plain rows");
+}
+
+/// Forward compatibility (§12 "versioned & forward-compatible"): a
+/// pre-facts event line deserializes with both facts `None`, and the
+/// viewer-side mirror parses the new lines unchanged.
+#[test]
+fn a_pre_facts_event_line_still_parses() {
+    let ev: crate::schema::TraceEvent = serde_json::from_str(
+        r#"{ "seq": 1, "elapsed_ns": 5, "frame_seq": 1, "kind": "action", "detail": "click" }"#,
+    )
+    .expect("the pre-facts line parses");
+    assert_eq!(ev.pointer, None);
+    assert_eq!(ev.key, None);
 }
