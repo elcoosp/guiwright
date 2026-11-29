@@ -221,6 +221,7 @@ pub fn trace_write_amplification() -> Duration {
         scale: 1.0,
         frame_budget_bytes: 64 * 1024 * 1024,
         ring_capacity: 8192,
+        frame_codec: guiwright_shot::codec::FrameCodec::Png,
     };
     let mut recorder = TraceRecorder::start(options);
     let png = vec![7u8; 4096];
@@ -235,6 +236,23 @@ pub fn trace_write_amplification() -> Duration {
     let _ = recorder.stop();
     let _ = std::fs::remove_dir_all(&dir);
     per_frame
+}
+
+/// §10 `trace_frame_webp_encode`: one 1280×800 frame through the
+/// lossless-webp arm (the §10 "WebP-lossless for trace frames" path, the
+/// codec the archive's `frame_codec` tag names). The UI-side encode rides
+/// the archive feed while a webp-tagged recording runs — the per-presented
+/// frame cost the webp tag adds over the png row.
+pub fn trace_frame_webp_encode() -> Duration {
+    use guiwright_shot::Image;
+    use guiwright_shot::codec::FrameCodec;
+    use std::time::Instant;
+
+    let frame = Image::solid(1280, 800, [40, 80, 120, 255]);
+    let started = Instant::now();
+    let encoded = FrameCodec::Webp.encode(&frame).expect("webp encode");
+    let _ = encoded.len();
+    started.elapsed()
 }
 
 /// §15.1 `element_screenshot_crop`: crop a 240×160 element rect from a
@@ -351,6 +369,7 @@ pub fn viewer_timeline_replay() -> Duration {
         scale: 1.0,
         frame_budget_bytes: 64 * 1024 * 1024,
         ring_capacity: 8192,
+        frame_codec: guiwright_shot::codec::FrameCodec::Png,
     };
     let mut recorder = TraceRecorder::start(options);
     // ~1 000-node tree snapshots at 3 frames + diffs between.
@@ -418,6 +437,7 @@ pub fn overlay_replay_plan() -> Duration {
         scale: 1.0,
         frame_budget_bytes: 64 * 1024 * 1024,
         ring_capacity: 8192,
+        frame_codec: guiwright_shot::codec::FrameCodec::Png,
     };
     let mut recorder = TraceRecorder::start(options);
     let nodes: Vec<TreeNode> = (0..1000)
