@@ -130,10 +130,10 @@ fn full_pipeline_recorder_to_html() {
     assert_eq!(archive.clock[0].virtual_time_us, 30_000_000);
 
     // Frames: hash-dedup left seq 1 and 3.
-    let png_keys = archive.frames_png_keys();
+    let png_keys = archive.frames_keys();
     assert_eq!(png_keys, [1u64, 3].into_iter().collect());
     assert_eq!(
-        archive.frame_png(3).expect("payload"),
+        archive.frame_payload(3).expect("payload"),
         &[5, 6, 7, 8],
         "stored bytes round-trip"
     );
@@ -324,4 +324,133 @@ fn the_live_capture_replays_the_layer_too() {
         !html.contains(r#""canvas":[1280.0,800.0]"#),
         "no archive resolution"
     );
+}
+
+/// The codec tag routes the frame read (§10 "Output: PNG (lossless) or
+/// WebP-lossless for trace frames"): a webp-tagged archive's
+/// `frames/<seq>.webp` rows join the timeline ticks and decode back
+/// through their own tag — the reader never assumes `.png`.
+#[test]
+fn a_webp_tagged_archive_routes_its_frames() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let path = dir.path().join("webp.zip");
+    let mut options = TraceOptions::new(
+        path,
+        "viewer_webp",
+        AdapterRecord {
+            name: "mock".into(),
+            framework: "fixture".into(),
+            framework_version: "0.1.0".into(),
+        },
+    );
+    options.frame_codec = guiwright_shot::codec::FrameCodec::Webp;
+    let img = guiwright_shot::Image::solid(6, 4, [10, 128, 64, 255]);
+    let webp = guiwright_shot::codec::encode_webp(&img).expect("encode");
+    let mut recorder = guiwright_trace::TraceRecorder::start(options);
+    recorder.event(1, "click", "click @ (3, 2)");
+    recorder.frame(1, 0x0101, webp.clone());
+    recorder.frame(2, 0x0102, webp);
+    recorder.tree_snapshot(TreeSnapshot {
+        frame_seq: 2,
+        nodes: vec![TreeNode {
+            id: 1,
+            parent: None,
+            role: "Window".into(),
+            label: None,
+            value: None,
+            bounds: Some([0.0, 0.0, 60.0, 40.0]),
+        }],
+        focus: Some(1),
+    });
+    let file = recorder.stop().expect("stop");
+
+    let archive = TraceArchive::open(&file.path).expect("open");
+    let keys = archive.frames_keys();
+    assert_eq!(keys, [1u64, 2].into_iter().collect(), "both webp frames");
+    let back = guiwright_shot::codec::decode_webp(archive.frame_payload(1).expect("bytes"))
+        .expect("decode");
+    assert_eq!(back, img, "lossless through the tag");
+
+    let timeline = Timeline::from_archive(&archive);
+    let with_frames: Vec<u64> = timeline
+        .ticks
+        .iter()
+        .filter(|t| t.has_frame)
+        .map(|t| t.frame_seq)
+        .collect();
+    assert_eq!(with_frames, vec![1, 2], "the webp ticks ride the scrubber");
+}
+
+/// The §12 "input replay overlay (ghost cursor/keys)": the payload ships
+/// the structured pointer/key facts (the ghost's data half) and the HTML
+/// carries the ghost layer — the cursor ring, the trail polyline and the
+/// keycap badge are rendered client-side from those facts.
+#[test]
+fn the_ghost_input_replay_rides_the_payload_and_html() {
+    let dir = tempfile::tempdir().expect("tmp");
+    let path = dir.path().join("ghost.zip");
+    let options = TraceOptions::new(
+        path,
+        "ghost_replay",
+        AdapterRecord {
+            name: "mock".into(),
+            framework: "fixture".into(),
+            framework_version: "0.1.0".into(),
+        },
+    );
+    let mut recorder = guiwright_trace::TraceRecorder::start(options);
+    recorder.tree_snapshot(TreeSnapshot {
+        frame_seq: 1,
+        nodes: vec![TreeNode {
+            id: 1,
+            parent: None,
+            role: "Window".into(),
+            label: Some("App".into()),
+            value: None,
+            bounds: Some([0.0, 0.0, 800.0, 600.0]),
+        }],
+        focus: Some(1),
+    });
+    // The pointer path: a move onto the button, the press, the release —
+    // then one keyboard beat. The facts are the ghost's data half.
+    for (frame, x, y, pressed) in [
+        (1u64, 76.0, 32.0, false),
+        (2, 76.0, 32.0, true),
+        (3, 76.0, 32.0, false),
+    ] {
+        recorder.input_event(
+            frame,
+            "input",
+            format!("pointer at ({x}, {y})"),
+            Some(guiwright_trace::schema::PointerFact { x, y, pressed }),
+            None,
+        );
+    }
+    recorder.input_event(
+        4,
+        "input",
+        "key Enter".to_string(),
+        None,
+        Some(guiwright_trace::schema::KeyFact {
+            key: "Enter".into(),
+        }),
+    );
+    recorder.frame(1, 0xB000, vec![1, 2, 3, 4]);
+    recorder.frame(4, 0xB001, vec![5, 6, 7, 8]);
+    let file = recorder.stop().expect("stop");
+
+    let archive = TraceArchive::open(&file.path).expect("open");
+    let html = guiwright_viewer::render_html(&archive, &Timeline::from_archive(&archive));
+
+    // The payload half: the facts ride as structured rows.
+    assert!(html.contains(r#""pointers":"#), "the pointer facts ship");
+    assert!(html.contains(r#""keys":"#), "the key facts ship");
+    assert!(html.contains("76"), "the recorded x lands in the payload");
+
+    // The render half: the ghost layer is in the page.
+    assert!(
+        html.contains("ghost-cursor") || html.contains("id=\"ghost\""),
+        "the ghost layer renders"
+    );
+    assert!(html.contains("Enter"), "the keycap names the key");
 }
