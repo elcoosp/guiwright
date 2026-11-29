@@ -165,6 +165,8 @@ impl LiveTimeline {
             frame_seq: self.current_frame,
             kind: kind.into(),
             detail: detail.into(),
+            pointer: None,
+            key: None,
         });
     }
 
