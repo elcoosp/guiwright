@@ -5,7 +5,10 @@
 //! calls it from its screenshot surfaces (`App::screenshot` for the
 //! window, `Locator::screenshot` for one element). Three pieces:
 //!
-//! * [`codec`] — PNG encode/decode (lossless, §10 "Output: PNG (lossless)").
+//! * [`codec`] — frame encode/decode, lossless both arms (§10 "Output:
+//!   PNG (lossless) or WebP-lossless for trace frames"): PNG is the
+//!   default, WebP-lossless is the trace-frame arm behind the archive's
+//!   `frame_codec` tag, and [`codec::FrameCodec`] is the dispatch.
 //! * [`diff`] — the per-pixel **weighted squared YIQ distance** with a
 //!   `max_failed_pixels` budget (the kittest/dify semantics §10 adopts).
 //! * [`baseline`] — baselines stored per platform+scale+renderer at
@@ -81,6 +84,8 @@ pub enum ShotError {
     Io(#[from] std::io::Error),
     #[error("png codec error: {0}")]
     Png(String),
+    #[error("webp codec error: {0}")]
+    Webp(String),
     #[error("config error: {0}")]
     Config(String),
 }
