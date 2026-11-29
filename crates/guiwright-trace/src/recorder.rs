@@ -48,6 +48,11 @@ pub struct TraceOptions {
     pub scale: f32,
     pub frame_budget_bytes: usize,
     pub ring_capacity: usize,
+    /// The frame codec (§10 "Output: PNG (lossless) or WebP-lossless for
+    /// trace frames"): routes the `frames/<seq>.<extension>` naming and
+    /// stamps `meta.frame_codec`. Defaults to PNG — every pre-webp
+    /// archive keeps its byte-stable shape.
+    pub frame_codec: guiwright_shot::codec::FrameCodec,
 }
 
 impl TraceOptions {
@@ -63,6 +68,7 @@ impl TraceOptions {
             scale: 1.0,
             frame_budget_bytes: DEFAULT_FRAME_BUDGET_BYTES,
             ring_capacity: DEFAULT_RING_CAPACITY,
+            frame_codec: guiwright_shot::codec::FrameCodec::Png,
         }
     }
 
@@ -71,6 +77,15 @@ impl TraceOptions {
     /// names the window, so the artifact carries its own provenance.
     pub fn with_window(mut self, handle: impl Into<String>) -> Self {
         self.window = Some(handle.into());
+        self
+    }
+
+    /// Record the frame set through another codec (§10's webp arm): the
+    /// archive's members rename to `frames/<seq>.webp` and the meta tag
+    /// follows — the viewer routes by the tag, never by an assumed
+    /// extension.
+    pub fn with_frame_codec(mut self, codec: guiwright_shot::codec::FrameCodec) -> Self {
+        self.frame_codec = codec;
         self
     }
 }
@@ -138,6 +153,10 @@ pub struct TraceRecorder {
     start: Instant,
     seq: u64,
     dropped: u64,
+    /// The frame codec the writer stamps (`meta.frame_codec`) and names
+    /// `frames/<seq>.<extension>` by — the UI-side encodes through it
+    /// (§10 "PNG (lossless) or WebP-lossless for trace frames").
+    frame_codec: guiwright_shot::codec::FrameCodec,
     /// Writer shutdown flag — the writer polls this instead of waiting for
     /// full sender-EOF, so stray [`TraceSink`] clones can never wedge the
     /// archive (a sink may live on any thread for the whole session).
@@ -164,6 +183,7 @@ impl TraceRecorder {
     /// `tracing` layer (the subscriber usually lives on another thread).
     pub fn start_with_sink(options: TraceOptions) -> (Self, TraceSink) {
         let (tx, rx) = sync_channel::<Record>(options.ring_capacity.max(16));
+        let frame_codec = options.frame_codec;
         let start = Instant::now();
         let stop_flag = Arc::new(AtomicBool::new(false));
         let writer_flag = Arc::clone(&stop_flag);
@@ -178,11 +198,18 @@ impl TraceRecorder {
                 start,
                 seq: 0,
                 dropped: 0,
+                frame_codec,
                 stop_flag,
                 join: Some(join),
             },
             sink,
         )
+    }
+
+    /// The codec the archive's frame set rides (§10) — the UI-side
+    /// encodes each presented frame through it before `frame`.
+    pub fn frame_codec(&self) -> guiwright_shot::codec::FrameCodec {
+        self.frame_codec
     }
 
     fn push(&mut self, record: Record) {
@@ -206,6 +233,35 @@ impl TraceRecorder {
             frame_seq,
             kind,
             detail: detail.into(),
+            pointer: None,
+            key: None,
+        };
+        self.push(Record::Event(ev));
+        self.seq
+    }
+
+    /// Record one input event row with its **structured facts** (§12
+    /// "input replay overlay — ghost cursor/keys"): the pointer position /
+    /// pressed flag and the key name ride beside the human detail string,
+    /// so the viewer's ghost replay never parses prose. Returns the
+    /// event's sequence number.
+    pub fn input_event(
+        &mut self,
+        frame_seq: u64,
+        kind: &'static str,
+        detail: impl Into<String>,
+        pointer: Option<crate::schema::PointerFact>,
+        key: Option<crate::schema::KeyFact>,
+    ) -> u64 {
+        self.seq += 1;
+        let ev = TraceEvent {
+            seq: self.seq,
+            elapsed_ns: self.start.elapsed().as_nanos() as u64,
+            frame_seq,
+            kind,
+            detail: detail.into(),
+            pointer,
+            key,
         };
         self.push(Record::Event(ev));
         self.seq
@@ -439,7 +495,7 @@ impl Writer {
             seed: self.options.seed,
             resolution: self.options.resolution,
             scale: self.options.scale,
-            frame_codec: "png".into(),
+            frame_codec: self.options.frame_codec.tag().into(),
             frames_evicted: self.stats.frames_evicted,
             records_dropped: self.dropped,
         };
@@ -458,6 +514,7 @@ impl Writer {
             snapshots: &self.snapshots,
             diffs: &self.diffs,
             frames: &self.frames,
+            frame_extension: self.options.frame_codec.extension(),
             clock: &self.clock,
             index: &self.index,
         })?;
@@ -484,6 +541,9 @@ struct ArchiveInputs<'a> {
     snapshots: &'a [(u64, Vec<u8>)],
     diffs: &'a [Vec<u8>],
     frames: &'a VecDeque<FrameRecord>,
+    /// The codec's file extension (§10): `frames/<seq>.<extension>` —
+    /// the options' `frame_codec` routes it, never an assumed `.png`.
+    frame_extension: &'static str,
     clock: &'a [ClockJump],
     index: &'a [FrameIndexEntry],
 }
@@ -497,6 +557,7 @@ fn write_archive(inputs: ArchiveInputs<'_>) -> Result<(), TraceError> {
         snapshots,
         diffs,
         frames,
+        frame_extension,
         clock,
         index,
     } = inputs;
@@ -518,7 +579,10 @@ fn write_archive(inputs: ArchiveInputs<'_>) -> Result<(), TraceError> {
     }
     put("trees/diff.bin", &diffs.concat())?;
     for frame in frames {
-        put(&format!("frames/{}.png", frame.seq), &frame.png)?;
+        put(
+            &format!("frames/{}.{}", frame.seq, frame_extension),
+            &frame.png,
+        )?;
     }
     put(
         "clock.bin",
