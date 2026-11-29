@@ -35,6 +35,8 @@ tempfile.workspace = true
 # The §12 logs-tee tests read the finalized archive's `logs.ndjson` row
 # back — the same zip crate the recorder writes (the trace/viewer pin).
 zip = { version = "9.4.1", default-features = false, features = ["time"] }
+# The §12 input-replay fact tests assert the `events.ndjson` rows' shape.
+serde_json.workspace = true
 
 [lints.clippy]
 # The wire-conversation tests and demo examples read as one continuous
