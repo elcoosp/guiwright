@@ -3,6 +3,8 @@
 //! input replay overlay, log view, protocol calls").
 //!
 //! M2 shape: the scrubber + tree inspector + event/log views + clock
+//! (m99 added the bullet's ghost half: the input replay overlay draws
+//! the recorded pointer path + keys in the §13 SVG layer)
 //! ledger in **one HTML file** — the timeline payload rides an embedded
 //! JSON blob, the UI is vanilla JS, there are no external assets and no
 //! server. The WASM viewer (§12's full vision) consumes the same
@@ -46,7 +48,7 @@ struct TickRow<'a> {
     frame: u64,
     hash: Option<u64>,
     clock: Option<&'a str>,
-    png: bool,
+    has_frame: bool,
     events: Vec<EventRow<'a>>,
 }
 
@@ -55,6 +57,24 @@ struct EventRow<'a> {
     seq: u64,
     kind: &'a str,
     detail: &'a str,
+}
+
+/// One ghost-replay pointer row (§12 "input replay overlay — ghost
+/// cursor/keys"): the recorded pointer position (window-relative logical
+/// px, §9) and its pressed state, tagged with the frame it landed on.
+#[derive(serde::Serialize)]
+struct PointerGhostRow {
+    frame: u64,
+    x: f64,
+    y: f64,
+    pressed: bool,
+}
+
+/// One ghost-replay key row: the key name and the frame it landed on.
+#[derive(serde::Serialize)]
+struct KeyGhostRow {
+    frame: u64,
+    key: String,
 }
 
 #[derive(serde::Serialize)]
@@ -67,9 +87,16 @@ struct Payload<'a> {
     /// no honest `TraceMeta` (the m18 record's named gap) — the overlay
     /// rows' own extent.
     canvas: [f64; 2],
+    /// The canvas' scale factor: the ghost replay's logical pointer
+    /// coordinates multiply by it to land in the canvas' physical space.
+    scale: f64,
     ticks: Vec<TickRow<'a>>,
     snapshots: Vec<SnapshotRow<'a>>,
     overlays: Vec<OverlayRow>,
+    /// The ghost replay's data half (§12): the structured pointer/key
+    /// facts the input rows recorded, in seq order.
+    pointers: Vec<PointerGhostRow>,
+    keys: Vec<KeyGhostRow>,
     logs: Vec<&'a str>,
 }
 
@@ -86,6 +113,7 @@ pub fn render_html(archive: &TraceArchive, timeline: &Timeline) -> String {
         &archive.meta.adapter.name,
         &archive.meta.schema,
         Some(archive.meta.resolution),
+        f64::from(archive.meta.scale),
         timeline,
         &archive.logs,
     );
@@ -107,6 +135,7 @@ pub fn render_live_html(live: &LiveTimeline) -> String {
         live.adapter().unwrap_or("(unknown)"),
         "gwtrace/v1 (live)",
         None,
+        1.0,
         &timeline,
         live.logs(),
     );
@@ -131,6 +160,7 @@ fn build_payload<'a>(
     adapter: &'a str,
     schema: &'a str,
     resolution: Option<(u32, u32)>,
+    scale: f64,
     timeline: &'a Timeline,
     logs: &'a [String],
 ) -> Payload<'a> {
@@ -164,7 +194,7 @@ fn build_payload<'a>(
             frame: tick.frame_seq,
             hash: tick.hash,
             clock: tick.clock_command.as_deref(),
-            png: tick.has_png,
+            has_frame: tick.has_frame,
             events: tick
                 .events
                 .iter()
@@ -196,6 +226,29 @@ fn build_payload<'a>(
         })
         .collect();
 
+    // The §12 ghost replay's data half: the input rows' structured
+    // facts, walked off the ticks in seq order.
+    let mut pointers = Vec::new();
+    let mut keys = Vec::new();
+    for tick in &timeline.ticks {
+        for ev in &tick.events {
+            if let Some(p) = ev.pointer {
+                pointers.push(PointerGhostRow {
+                    frame: tick.frame_seq,
+                    x: p.x,
+                    y: p.y,
+                    pressed: p.pressed,
+                });
+            }
+            if let Some(k) = &ev.key {
+                keys.push(KeyGhostRow {
+                    frame: tick.frame_seq,
+                    key: k.key.clone(),
+                });
+            }
+        }
+    }
+
     let logs = logs.iter().map(String::as_str).collect();
 
     Payload {
@@ -203,9 +256,12 @@ fn build_payload<'a>(
         adapter,
         schema,
         canvas,
+        scale,
         ticks,
         snapshots,
         overlays,
+        pointers,
+        keys,
         logs,
     }
 }
@@ -276,6 +332,13 @@ const HTML_HEAD: &str = r#"<!doctype html>
   .overlay-svg { max-width: 100%; border: 1px solid var(--line);
                  background: #0d0f12; display: block; }
   .overlay-svg rect.outline { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .overlay-svg .ghost-trail { fill: none; stroke: var(--warn); stroke-width: 1.5;
+                              stroke-dasharray: 2 3; opacity: .8; }
+  .overlay-svg .ghost-cursor { fill: none; stroke: var(--warn); stroke-width: 2; }
+  .overlay-svg .ghost-pressed { fill: rgba(249,165,79,.35); stroke: none; }
+  .overlay-svg .keycap { fill: #22262c; stroke: var(--line); }
+  .overlay-svg .keycap-text { fill: var(--fg); font-size: 11px;
+                              font-family: inherit; }
   .overlay-svg rect.badge-box { fill: rgba(79,156,249,.08); stroke: #3a4350; }
   .overlay-svg text.badge { fill: var(--fg); font-size: 11px;
                             font-family: ui-monospace, monospace; }
@@ -334,18 +397,13 @@ function renderTree(frame) {
     const key = n.parent === null ? 0 : n.parent;
     (byParent.get(key) || byParent.set(key, []).get(key)).push(n);
   }
-  const removedHere = new Set();
-  for (const t of ticks) {
-    if (t.frame <= snap.frame || t.frame > frame) continue;
-    // ids recorded as removed live only in the timeline payload events
-    // for M2; the tree view shows the snapshot payload verbatim.
-  }
+  // The tree view shows the snapshot payload verbatim; diffs ride the
+  // pending-change flags the timeline resolves, not a JS-side re-walk.
   let html = "<ul>";
   const walk = (parent) => {
     const kids = byParent.get(parent) || [];
     for (const n of kids) {
-      const cls = n.id === undefined ? "" : "";
-      html += `<li><div class="node${cls}" data-id="${n.id}">` +
+      html += `<li><div class="node" data-id="${n.id}">` +
         `<span class="role">${n.role}</span>` +
         (n.label ? ` <span class="label">“${n.label}”</span>` : "") +
         (n.value ? ` <span class="label">= ${n.value}</span>` : "") +
@@ -395,6 +453,18 @@ function overlayAt(frame) {
   return best;
 }
 
+// The §12 ghost replay (the "input replay overlay" half): the recorded
+// pointer path drawn over the canvas — the last position ≤ the tick is
+// the cursor, the recent positions the dashed trail, the pressed flag the
+// filled ring, the last key a keycap beside it. Coordinates are logical
+// px (§9); they scale into the canvas' physical space.
+function ghostAt(frame) {
+  const ps = (PAYLOAD.pointers || []).filter(p => p.frame <= frame);
+  const ks = (PAYLOAD.keys || []).filter(k => k.frame <= frame);
+  return { trail: ps.slice(-14), cursor: ps[ps.length - 1] || null,
+           key: ks[ks.length - 1] || null };
+}
+
 function renderOverlay(frame) {
   const box = document.getElementById("framebox");
   const [w, h] = PAYLOAD.canvas || [100, 100];
@@ -407,6 +477,29 @@ function renderOverlay(frame) {
     if (row.outline) {
       const [x0, y0, x1, y1] = row.outline;
       svg += `<rect class="outline" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/>`;
+    }
+    const ghost = ghostAt(frame);
+    if (ghost.cursor) {
+      const s = PAYLOAD.scale || 1;
+      const pts = ghost.trail.map(p => `${p.x * s},${p.y * s}`).join(" ");
+      if (ghost.trail.length > 1) {
+        svg += `<polyline class="ghost-trail" points="${pts}"/>`;
+      }
+      const cx = ghost.cursor.x * s;
+      const cy = ghost.cursor.y * s;
+      svg += `<circle class="ghost-cursor" data-id="ghost" cx="${cx}" cy="${cy}" r="7"/>`;
+      if (ghost.cursor.pressed) {
+        svg += `<circle class="ghost-pressed" cx="${cx}" cy="${cy}" r="4"/>`;
+      }
+      if (ghost.key) {
+        const kw = 12 + ghost.key.key.length * 7;
+        const kx = Math.min(cx + 10, w - kw - 4);
+        const ky = Math.max(4, cy - 26);
+        svg += `<rect class="keycap" x="${kx}" y="${ky}" width="${kw}" height="18" rx="3"/>` +
+          `<text class="keycap-text" x="${kx + kw / 2}" y="${ky + 13}" text-anchor="middle">${escapeHtml(ghost.key.key)}</text>`;
+      }
+    } else if (!row) {
+      svg += `<text class="empty" x="12" y="40">(no input replay facts)</text>`;
     }
     for (const b of row.badges) {
       const bw = Math.min(w - 4, 8 + b.text.length * 6.6);
@@ -430,7 +523,7 @@ function show(index) {
   // both, the strict one threw on any hash-less tick.
   if (tick.hash != null) parts.push(`hash ${tick.hash.toString(16)}`);
   if (tick.clock) parts.push(`clock ${tick.clock}`);
-  if (tick.png) parts.push("png stored");
+  if (tick.has_frame) parts.push("frame stored");
   document.getElementById("tick-info").textContent = parts.join(" · ");
   renderTree(tick.frame);
   renderEvents(tick.frame);
