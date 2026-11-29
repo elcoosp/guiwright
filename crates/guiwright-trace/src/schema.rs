@@ -18,9 +18,11 @@
 //! * The container is a plain **stored** (uncompressed) zip — compression
 //!   lives in the payloads (postcard + LZ4), so the writer thread never
 //!   spends CPU re-compressing already-compressed records.
-//! * §10 specifies WebP for trace frames; M1 records the codec in
-//!   [`TraceMeta::frame_codec`] (default `"png"`, lossless) so the viewer
-//!   can route; the webp pipeline is a drop-in behind that tag.
+//! * §10 "Output: PNG (lossless) or WebP-lossless for trace frames": the
+//!   codec rides [`TraceMeta::frame_codec`] (default `"png"`, lossless) —
+//!   the recorder's `TraceOptions::frame_codec` selects it, the
+//!   `frames/<seq>.<extension>` naming follows, and the viewer routes on
+//!   the tag (the shipped `guiwright_shot::codec::FrameCodec` seam).
 
 use serde::{Deserialize, Serialize};
 
@@ -49,7 +51,8 @@ pub struct TraceMeta {
     pub seed: Option<u64>,
     pub resolution: (u32, u32),
     pub scale: f32,
-    /// Frame codec tag (§10 wants WebP; M1 ships PNG, see module docs).
+    /// Frame codec tag (§10: `guiwright_shot::codec::FrameCodec::tag()`,
+    /// default `"png"`, lossless — see module docs).
     pub frame_codec: String,
     /// Frames skipped by the byte budget (oldest-first eviction, §12).
     pub frames_evicted: u64,
@@ -81,6 +84,32 @@ pub struct TraceEvent {
     pub kind: &'static str,
     /// Human payload (`click @ (12, 8)`, `fill("ada@…")`, …).
     pub detail: String,
+    /// The structured pointer fact (§12 "input replay overlay — ghost
+    /// cursor/keys"): the ghost replay's data half. Absent on non-input
+    /// rows; `serde(default)` keeps pre-facts archives readable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<PointerFact>,
+    /// The structured key fact (the ghost keycap's data half). Absent on
+    /// non-input rows; `serde(default)` keeps pre-facts archives readable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<KeyFact>,
+}
+
+/// One pointer fact (§12 ghost cursor): the pointer's window-relative
+/// logical position (§9 coordinates) and whether a button is down at it.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+pub struct PointerFact {
+    pub x: f64,
+    pub y: f64,
+    /// `true` between a synthesized down and its up (the pressed ring).
+    pub pressed: bool,
+}
+
+/// One key fact (§12 ghost keys): the key name the press carried (the §8.4
+/// `Press` vocabulary — `"Enter"`, `"a"`).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct KeyFact {
+    pub key: String,
 }
 
 /// A logical-tree snapshot record (`trees/<seq>.bin`, postcard+LZ4, §12).
