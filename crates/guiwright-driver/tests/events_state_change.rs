@@ -72,10 +72,14 @@ async fn resolve_dark_mode(client: &mut Client) -> (NodeKeyV1, u32) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_check_action_that_moves_the_fact_publishes_the_state_change() {
     let path = socket_path("events-state-change.sock");
-    let shared: Arc<Mutex<Vec<TreeUpdate>>> = Arc::new(Mutex::new(Vec::new()));
-    let scripts = Arc::clone(&shared);
-    let handle = spawn_session_server(path.clone(), move || {
-        MockAdapter::with_fixture(&Fixture::with_checkboxes()).with_shared_scripts(scripts)
+    // The widget mutation rides the action itself (`with_action_update`):
+    // a real adapter's `Check` mutates the widget at the action's own
+    // frame, and the shared script channel cannot order a move inside the
+    // action's pump window — every pump drains it, the idle tick included,
+    // so a pre-queued move races the action's pre/post fact read both ways.
+    let handle = spawn_session_server(path.clone(), || {
+        MockAdapter::with_fixture(&Fixture::with_checkboxes())
+            .with_action_update(NodeId(10), check_dark_mode())
     })
     .expect("server binds");
     let mut client = connect(&path).await;
@@ -86,10 +90,8 @@ async fn a_check_action_that_moves_the_fact_publishes_the_state_change() {
         .await
         .expect("subscribe");
 
-    // The app-side checked-fact move lands with the action's pump (the
-    // same shape a real adapter's widget mutation carries), then the
-    // check action applies over the wire.
-    shared.lock().expect("scripts lock").push(check_dark_mode());
+    // The check applies over the wire — the widget mutation lands with its
+    // frame, so the pre/post fact read brackets a real move.
     let ack = client
         .request(RequestV1::Action {
             node: node.clone(),
@@ -106,17 +108,27 @@ async fn a_check_action_that_moves_the_fact_publishes_the_state_change() {
     );
 
     // The subscription answers instead of a tree poll: the StateChange
-    // names the node and the tri-state it now carries.
-    let event = tokio::time::timeout(Duration::from_secs(5), client.next_event())
-        .await
-        .expect("the state change arrives")
-        .expect("event frame");
+    // names the node and the tri-state it now carries. The mutation is
+    // itself a tree diff, so its `TreeChanged` row may ride the same
+    // subscription beside the event under assert — drain the stream until
+    // the StateChange lands (the M12 channel's order across kinds is the
+    // pump's, not a contract).
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+    let event = loop {
+        let next = tokio::time::timeout_at(deadline, client.next_event())
+            .await
+            .expect("the state change arrives inside the deadline")
+            .expect("event frame");
+        if let GwpEvent::V1(EventV1::StateChange { .. }) = next {
+            break next;
+        }
+    };
     let GwpEvent::V1(EventV1::StateChange {
         node: changed,
         checked,
     }) = event
     else {
-        panic!("expected a state-change event, got {event:?}");
+        unreachable!("the loop above only breaks on StateChange");
     };
     assert_eq!(changed, node, "the event names the acted-on node");
     assert_eq!(
