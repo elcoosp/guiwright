@@ -116,6 +116,15 @@ notes = "< 1 ms/frame amortized; UI-thread ring push measured, writer thread off
 m0_measurable = true
 sample = "trace_write_amplification"
 
+[[budget]]
+id = "trace_frame_webp_encode"
+name = "Trace frame webp-lossless encode (1280x800)"
+p50_us = 20000
+p95_us = 60000
+notes = "the §10 webp arm's per-presented-frame cost while a webp-tagged recording runs (the pure-Rust lossless encode); measured by check_budgets on the sandbox baseline"
+m0_measurable = true
+sample = "trace_frame_webp_encode"
+
 # --- micro-suite guards (§15.7 micro: hash throughput, codec round-trips) ---
 [[budget]]
 id = "frame_digest_xxh3"
