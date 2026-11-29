@@ -26,6 +26,13 @@ pub struct ArchiveEvent {
     pub frame_seq: u64,
     pub kind: String,
     pub detail: String,
+    /// The §12 ghost-replay facts (the input replay's data half):
+    /// absent on non-input rows; `serde(default)` keeps pre-facts
+    /// archives and live feeds readable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pointer: Option<guiwright_trace::schema::PointerFact>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<guiwright_trace::schema::KeyFact>,
 }
 
 /// The record collections of an archive (bundled so constructors stay
@@ -154,6 +161,15 @@ impl TraceArchive {
             Err(_) => Vec::new(),
         };
 
+        // The codec tag routes the frame read (§10): `meta.frame_codec`
+        // names the extension, so a webp-tagged archive's rows join the
+        // timeline exactly like the png rows. Legacy/untagged archives
+        // (no parseable tag) keep the png read — the only codec pre-tag
+        // archives ever carried. The tag→extension fold mirrors the
+        // shot crate's `FrameCodec` seam without pulling the codec stack
+        // into the viewer.
+        let extension = frame_extension(&meta.frame_codec);
+        let suffix = format!(".{extension}");
         let mut frames = BTreeMap::new();
         for name in zip
             .file_names()
@@ -164,7 +180,7 @@ impl TraceArchive {
             let Some(rest) = name.strip_prefix("frames/") else {
                 continue;
             };
-            let Some(seq_str) = rest.strip_suffix(".png") else {
+            let Some(seq_str) = rest.strip_suffix(&suffix) else {
                 continue;
             };
             let Ok(seq) = seq_str.parse::<u64>() else {
@@ -208,15 +224,25 @@ impl TraceArchive {
         }
     }
 
-    /// Frame seqs that carry a stored PNG payload.
-    pub fn frames_png_keys(&self) -> std::collections::BTreeSet<u64> {
+    /// Frame seqs that carry a stored frame payload (any codec the
+    /// archive's `frame_codec` tag names — §10 png or webp-lossless).
+    pub fn frames_keys(&self) -> std::collections::BTreeSet<u64> {
         self.frames.keys().copied().collect()
     }
 
-    /// The stored PNG payload of a frame, if present.
-    pub fn frame_png(&self, seq: u64) -> Option<&[u8]> {
+    /// The stored frame payload of a frame, if present (the archive's
+    /// own codec-encoded bytes — decode through the tag's codec).
+    pub fn frame_payload(&self, seq: u64) -> Option<&[u8]> {
         self.frames.get(&seq).map(Vec::as_slice)
     }
+}
+
+/// The `meta.frame_codec` tag → the `frames/<seq>.<extension>` suffix the
+/// reader accepts (§10 "Output: PNG (lossless) or WebP-lossless for trace
+/// frames"; an unparseable tag names png — the pre-tag archives' only
+/// codec).
+fn frame_extension(tag: &str) -> &'static str {
+    if tag == "webp" { "webp" } else { "png" }
 }
 
 fn read_string(
