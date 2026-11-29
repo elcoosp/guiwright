@@ -79,6 +79,10 @@ const SAMPLES: &[(&str, SampleFn)] = &[
         crate::samples::trace_write_amplification,
     ),
     (
+        "trace_frame_webp_encode",
+        crate::samples::trace_frame_webp_encode,
+    ),
+    (
         "element_screenshot_crop",
         crate::samples::element_screenshot_crop,
     ),
