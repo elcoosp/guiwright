@@ -452,7 +452,9 @@ mod tests {
         let tmp = tempfile_dir();
         let st = store(&tmp);
         let path = st.baseline_path("Main Window/2", "wgpu (lavapipe)");
-        let rendered = path.to_string_lossy().to_string();
+        // Normalize separators: windows builds the path with `\`, while the
+        // sanitization contract is spelled with `/`.
+        let rendered = path.to_string_lossy().replace('\\', "/");
         assert!(
             rendered.contains("main-window-2/linux-x86_64-wgpu-lavapipe.png"),
             "{rendered}"

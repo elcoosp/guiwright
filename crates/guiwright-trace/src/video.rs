@@ -236,9 +236,11 @@ struct Manifest {
 }
 
 impl PngSink {
-    fn start(dir: PathBuf, fps: u32, intended: Option<String>) -> Result<PngSink, VideoError> {
-        std::fs::create_dir_all(&dir)?;
-        Ok(PngSink {
+    fn start(dir: PathBuf, fps: u32, intended: Option<String>) -> PngSink {
+        // The folder is created lazily by the first `write_frame` (§10
+        // "the artifact is created by the first frame"): a zero-frame
+        // recording finalizes nothing, never an empty folder.
+        PngSink {
             manifest: Manifest {
                 schema: "gwvideo/v1",
                 fps,
@@ -249,7 +251,7 @@ impl PngSink {
                 intended_path: intended,
             },
             dir,
-        })
+        }
     }
 
     fn write_frame(&mut self, rgba: &[u8], width: u32, height: u32) -> Result<(), VideoError> {
@@ -260,6 +262,7 @@ impl PngSink {
         };
         let bytes = encode_png(&image)?;
         let name = format!("{:06}.png", self.manifest.frames);
+        std::fs::create_dir_all(&self.dir)?;
         std::fs::write(self.dir.join(name), &bytes)?;
         self.manifest.width = width;
         self.manifest.height = height;
@@ -268,6 +271,10 @@ impl PngSink {
     }
 
     fn finish(self) -> Result<(), VideoError> {
+        // Zero frames finalized nothing (the folder was never created).
+        if self.manifest.frames == 0 {
+            return Ok(());
+        }
         let json = serde_json::to_string_pretty(&self.manifest)?;
         std::fs::write(self.dir.join("video.json"), json)?;
         Ok(())
@@ -575,7 +582,7 @@ fn writer_loop_png(
     fps: u32,
     intended: Option<String>,
 ) -> Result<u64, VideoError> {
-    let mut sink = PngSink::start(dir.to_path_buf(), fps, intended)?;
+    let mut sink = PngSink::start(dir.to_path_buf(), fps, intended);
     let mut written: u64 = 0;
     let mut error: Option<VideoError> = None;
     while let Ok(frame) = rx.recv() {

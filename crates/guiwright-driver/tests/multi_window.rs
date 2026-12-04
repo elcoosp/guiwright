@@ -3,6 +3,8 @@
 //! full remote-mode story — two connections over one UDS socket, each aimed
 //! at a different window target, sharing one driver session (§11).
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use guiwright_core::selector::Selector;

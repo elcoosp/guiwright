@@ -294,6 +294,9 @@ fn gwp_schema_json_matches_golden() {
     let golden = std::fs::read_to_string(GOLDEN_PATH).unwrap_or_else(|e| {
         panic!("golden missing at {GOLDEN_PATH} (run with GUIWRIGHT_BLESS=1): {e}")
     });
+    // Normalize CRLF: a windows checkout (git autocrlf) stores the golden
+    // with `\r\n`, while `to_string_pretty` always emits `\n`.
+    let golden = golden.replace("\r\n", "\n");
     assert_eq!(
         doc, golden,
         "published GWP schema drifted from the golden; if intentional, re-run with GUIWRIGHT_BLESS=1 and re-vendor clients/typescript/gwp-schema.json"

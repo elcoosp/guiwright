@@ -8,6 +8,8 @@
 //! test contract since M1), so every byte of the returned PNG is checkable
 //! against the known gradient.
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 
 use accesskit::{Node, NodeId, Role, TreeUpdate};

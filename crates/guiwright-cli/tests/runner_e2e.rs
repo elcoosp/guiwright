@@ -7,6 +7,8 @@
 //! counting, list mode (no live app needed), shard filtering, workers > 1,
 //! CLI target override over the spec target, and the report files.
 
+#![cfg(unix)]
+
 use std::path::{Path, PathBuf};
 
 use guiwright_cli::ConnectTarget;
@@ -19,7 +21,18 @@ use guiwright_driver::server::GwpServerHandle;
 /// Leak a temp dir so paths survive until process end (the `repl_e2e`
 /// helper pattern).
 fn leak_dir(tag: &str) -> PathBuf {
-    let dir = Box::leak(Box::new(tempfile::tempdir().expect("tmpdir")));
+    // Bind the UDS socket under a SHORT base: macOS's default TMPDIR
+    // (`/var/folders/...`) is long enough that `<tmp>/<tag>/<tag>.sock`
+    // blows past `sun_path`'s 104-byte SUN_LEN. `/tmp` keeps the path
+    // short on unix; windows (no SUN_LEN, named-pipe-like semantics) and
+    // hosts without `/tmp` fall back to the default temp dir.
+    #[cfg(unix)]
+    let tmp = tempfile::Builder::new()
+        .tempdir_in("/tmp")
+        .unwrap_or_else(|_| tempfile::tempdir().expect("tmpdir"));
+    #[cfg(not(unix))]
+    let tmp = tempfile::tempdir().expect("tmpdir");
+    let dir = Box::leak(Box::new(tmp));
     let path = dir.path().join(tag);
     std::fs::create_dir_all(&path).expect("mkdir");
     path

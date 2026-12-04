@@ -1556,6 +1556,9 @@ fn write_golden_vectors() {
     let committed = std::fs::read_to_string(GOLDEN_PATH).unwrap_or_else(|e| {
         panic!("golden missing at {GOLDEN_PATH} (run with GUIWRIGHT_BLESS=1): {e}")
     });
+    // Normalize CRLF: a windows checkout (git autocrlf) stores the golden
+    // with `\r\n`, while `to_string_pretty` always emits `\n`.
+    let committed = committed.replace("\r\n", "\n");
     assert_eq!(
         rendered, committed,
         "golden vectors drifted; if intentional, re-run with GUIWRIGHT_BLESS=1"

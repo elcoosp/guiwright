@@ -3,6 +3,8 @@
 //! adapter, drive it with the proto client, assert Playwright-shaped
 //! semantics over the wire.
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use guiwright_core::test_util::Fixture;

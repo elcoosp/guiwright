@@ -5,10 +5,14 @@
 //! lives in [`crate::conn`] and is shared byte-for-byte with the TCP and
 //! WS transports; this module owns the accept loop and the client socket.
 
+#[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
 
+#[cfg(unix)]
 use crate::GwpError;
+#[cfg(unix)]
 use crate::conn::ClientCore;
+#[cfg(unix)]
 use crate::schema::{EventKindV1, RequestV1, ResponseV1};
 
 pub use crate::conn::{EVENT_QUEUE_CAPACITY, Handler, run_connection};
@@ -16,6 +20,7 @@ pub use crate::conn::{EVENT_QUEUE_CAPACITY, Handler, run_connection};
 /// Serve connections on `listener` until the process ends. Each connection:
 /// expect Hello first, reject mismatched protocol versions cleanly, then
 /// dispatch requests to the handler.
+#[cfg(unix)]
 pub async fn serve<H: Handler>(listener: UnixListener, mut make_handler: impl FnMut() -> H) {
     loop {
         match listener.accept().await {
@@ -38,11 +43,13 @@ pub async fn serve<H: Handler>(listener: UnixListener, mut make_handler: impl Fn
 /// Client half of a UDS session. The conversation (handshake, requests,
 /// event buffering) is the shared [`crate::conn::ClientCore`]; this type
 /// only owns the socket.
+#[cfg(unix)]
 #[derive(Debug)]
 pub struct Client {
     core: ClientCore<UnixStream>,
 }
 
+#[cfg(unix)]
 impl Client {
     pub async fn connect(path: &std::path::Path) -> Result<Client, GwpError> {
         let stream = UnixStream::connect(path).await?;
@@ -88,7 +95,7 @@ impl Client {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::framing::{read_frame, write_frame};
@@ -244,3 +251,61 @@ mod tests {
         assert!(matches!(err, GwpError::Rejected { .. }), "{err:?}");
     }
 }
+
+// Non-unix stub: the UDS transport is unix-only (the §7 "UDS default;
+// also TCP for CI containers" split). The stub keeps the public surface
+// byte-identical so the transport-blind consumers (the cli `Connection`
+// enum, the `ClientConn` impl, the examples) compile unchanged; every
+// call answers the honest platform error instead of a silent mock.
+#[cfg(not(unix))]
+mod imp {
+    use crate::GwpError;
+    use crate::conn::Handler;
+    use crate::schema::{AdapterInfoV1, EventKindV1, RequestV1, ResponseV1};
+
+    /// Stub client: the UDS door does not exist on this platform.
+    #[derive(Debug)]
+    pub struct Client;
+
+    impl Client {
+        pub async fn connect(_path: &std::path::Path) -> Result<Client, GwpError> {
+            Err(platform_error())
+        }
+
+        pub async fn handshake(&mut self, _agent: &str) -> Result<AdapterInfoV1, GwpError> {
+            Err(platform_error())
+        }
+
+        pub async fn request(&mut self, _request: RequestV1) -> Result<ResponseV1, GwpError> {
+            Err(platform_error())
+        }
+
+        pub async fn next_event(&mut self) -> Result<crate::schema::GwpEvent, GwpError> {
+            Err(platform_error())
+        }
+
+        pub async fn subscribe(&mut self, _kinds: &[EventKindV1]) -> Result<(), GwpError> {
+            Err(platform_error())
+        }
+
+        pub async fn unsubscribe(&mut self) -> Result<(), GwpError> {
+            Err(platform_error())
+        }
+
+        pub async fn ping(&mut self) -> Result<(), GwpError> {
+            Err(platform_error())
+        }
+    }
+
+    /// Stub serve: never called (the driver's `Transport for UnixListener`
+    /// impl is unix-gated); generic over the listener so the signature
+    /// stays source-compatible.
+    pub async fn serve<H: Handler, L>(_listener: L, _make_handler: impl FnMut() -> H) {}
+
+    fn platform_error() -> GwpError {
+        GwpError::Protocol("UDS transport is not available on this platform".into())
+    }
+}
+
+#[cfg(not(unix))]
+pub use imp::*;

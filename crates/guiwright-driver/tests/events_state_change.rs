@@ -8,6 +8,8 @@
 //! the tree. The event rides the same kind filter every M12 kind does,
 //! and an action that lands without moving the fact publishes nothing.
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

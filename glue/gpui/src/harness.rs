@@ -251,10 +251,10 @@ fn capture_quad(quad: &gpui::Quad, scale: f32) -> Option<PaintedQuad> {
         return None;
     }
     Some(PaintedQuad {
-        x0,
-        y0,
-        x1,
-        y1,
+        x0: f64::from(x0),
+        y0: f64::from(y0),
+        x1: f64::from(x1),
+        y1: f64::from(y1),
         color: rgba_bytes(rgba),
         radius: quad.corner_radii.top_left.0 / scale,
     })
@@ -264,7 +264,7 @@ fn capture_quad(quad: &gpui::Quad, scale: f32) -> Option<PaintedQuad> {
 /// guarded conversion every adapter's quantization rides).
 fn rgba_bytes(rgba: gpui::Rgba) -> [u8; 4] {
     let channel =
-        |value: f32| -> u8 { (value.clamp(0.0, 1.0) * 255.0).round().max(0.0).min(255.0) as u8 };
+        |value: f32| -> u8 { (value.clamp(0.0, 1.0) * 255.0).round().clamp(0.0, 255.0) as u8 };
     [
         channel(rgba.r),
         channel(rgba.g),
@@ -464,7 +464,7 @@ impl GpuiAdapter {
     /// painted-quad scene the capture rasterizes (§4.5, m87). The
     /// presented frame's seq is the fold's pass; the raster joins the
     /// §10 readback cache (`last_frame` serves it without a re-render).
-    fn fold_pass(&mut self) -> Result<u64, AdapterError> {
+    pub fn fold_pass(&mut self) -> Result<u64, AdapterError> {
         self.logical_snapshot();
         let capture = self.capture_scene()?;
         let frame = rasterize(&capture, None);
@@ -694,7 +694,7 @@ impl FrameworkAdapter for GpuiAdapter {
     }
 
     fn act(&mut self, node: NodeId, action: SemAction) -> Result<ActionOutcome, AdapterError> {
-        let (index, bounds) = self.facts_of(node)?;
+        let (_index, bounds) = self.facts_of(node)?;
         let center = (
             bounds[0] + (bounds[2] - bounds[0]) / 2.0,
             bounds[1] + (bounds[3] - bounds[1]) / 2.0,

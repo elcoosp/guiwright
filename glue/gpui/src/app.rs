@@ -68,7 +68,7 @@ impl Render for CounterForm {
         // record: a click moves real pixels, not just text).
         div()
             .size_full()
-            .bg(rgb(0xf8fafc))
+            .bg(rgb(0x00f8_fafc))
             .flex()
             .flex_col()
             .items_center()
@@ -77,7 +77,7 @@ impl Render for CounterForm {
                     .id("increment")
                     .role(accesskit::Role::Button)
                     .debug_selector(|| "increment".into())
-                    .bg(rgb(0x2563eb))
+                    .bg(rgb(0x0025_63eb))
                     .rounded(px(6.0))
                     .on_click(cx.listener(|this, _event, _window, _cx| {
                         this.count += 1;
@@ -89,7 +89,7 @@ impl Render for CounterForm {
                     .id("decrement")
                     .role(accesskit::Role::Button)
                     .debug_selector(|| "decrement".into())
-                    .bg(rgb(0x64748b))
+                    .bg(rgb(0x0064_748b))
                     .rounded(px(6.0))
                     .on_click(cx.listener(|this, _event, _window, _cx| {
                         this.count -= 1;
@@ -101,7 +101,7 @@ impl Render for CounterForm {
                     .id("name-input")
                     .role(accesskit::Role::TextInput)
                     .debug_selector(|| "name-input".into())
-                    .bg(rgb(0xe2e8f0))
+                    .bg(rgb(0x00e2_e8f0))
                     .rounded(px(4.0))
                     .track_focus(&self.name_input_focus)
                     .on_click(cx.listener(|this, _event, window, cx| {
@@ -126,7 +126,7 @@ impl Render for CounterForm {
                     .w(px(24.0 + 12.0 * self.count.clamp(0, 24) as f32))
                     .h(px(8.0))
                     .rounded(px(2.0))
-                    .bg(rgb(0x0f766e)),
+                    .bg(rgb(0x000f_766e)),
             )
             .child(
                 div()

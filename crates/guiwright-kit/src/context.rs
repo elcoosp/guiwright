@@ -113,7 +113,10 @@ mod tests {
         };
         assert!(!ctx.under_nextest);
         let trace = ctx.trace_path();
-        let rendered = trace.to_string_lossy().to_string();
+        // Normalize to `/` so the substring pins hold on windows (`\`).
+        let rendered = trace
+            .to_string_lossy()
+            .replace(std::path::MAIN_SEPARATOR, "/");
         assert!(
             rendered.contains("local/login_flow/attempt-1/traces/guiwright-login_flow-"),
             "{rendered}"
@@ -122,6 +125,7 @@ mod tests {
         assert!(
             ctx.baseline_dir()
                 .to_string_lossy()
+                .replace(std::path::MAIN_SEPARATOR, "/")
                 .contains("tests/screenshots")
         );
     }
@@ -135,7 +139,10 @@ mod tests {
             under_nextest: true,
         };
         let dir = ctx.artifacts_dir();
-        let rendered = dir.to_string_lossy().to_string();
+        // Normalize to `/` so the substring pins hold on windows (`\`).
+        let rendered = dir
+            .to_string_lossy()
+            .replace(std::path::MAIN_SEPARATOR, "/");
         assert!(rendered.contains("9f8e7d6c/"), "{rendered}");
         assert!(rendered.contains("crate-app-test_checkout/"), "{rendered}");
         assert!(rendered.ends_with("attempt-3"), "{rendered}");

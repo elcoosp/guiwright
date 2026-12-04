@@ -106,8 +106,14 @@ pub struct SlintAdapter<C: ComponentHandle> {
     /// on the pass sequence so one snapshot per pump serves every
     /// presented stamp of that pump and any `act`/`render_frame` fold
     /// invalidates it.
-    frame_cache: Option<(u64, Arc<[u8]>, (u32, u32))>,
+    frame_cache: Option<FrameCacheEntry>,
 }
+
+/// The §10 frame cache entry (m85): the pass sequence, the presented
+/// pixels and their surface size — one snapshot per pump serves every
+/// presented stamp of that pump until an `act`/`render_frame` fold
+/// invalidates it.
+type FrameCacheEntry = (u64, Arc<[u8]>, (u32, u32));
 
 impl<C: ComponentHandle + 'static> SlintAdapter<C> {
     /// Boot a harness around a freshly created component: install the
@@ -833,12 +839,11 @@ impl<C: ComponentHandle + 'static> FrameworkAdapter for SlintAdapter<C> {
     /// window's geometry. `None` clears the session (the window leaves
     /// the registry).
     fn show_overlay(&mut self, plan: Option<&OverlayPlan>) -> Result<(), AdapterError> {
-        match plan {
-            Some(plan) => self.overlay.show(plan, self.size),
-            None => {
-                self.overlay.clear();
-                Ok(())
-            }
+        if let Some(plan) = plan {
+            self.overlay.show(plan, self.size)
+        } else {
+            self.overlay.clear();
+            Ok(())
         }
     }
 }

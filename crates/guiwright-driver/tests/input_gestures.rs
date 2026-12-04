@@ -5,6 +5,8 @@
 //! `Gesture` domain (`GestureDone`), and per-connection window targets
 //! steering coordinates (the §11 + §16 v0.4 handoff M6 recorded).
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
