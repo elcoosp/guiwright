@@ -4,6 +4,8 @@
 //! rows: depth-first per window root, `children` counts rebuilding the
 //! hierarchy, the focused node included.
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 
 use accesskit::{Node, NodeId, Role, TreeUpdate};

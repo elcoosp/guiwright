@@ -22,6 +22,7 @@ use guiwright_proto::duplex;
 use guiwright_proto::schema::{
     AdapterInfoV1, CapsV1, ErrorCode, EventKindV1, PROTO_VERSION, RequestV1, ResponseV1,
 };
+#[cfg(unix)]
 use guiwright_proto::uds::Client as UdsSocketClient;
 use guiwright_proto::ws::WsClient;
 
@@ -156,6 +157,7 @@ fn temp_socket_path(tag: &str) -> std::path::PathBuf {
     dir.path().join(tag)
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn the_seam_serves_the_uds_door() {
     let path = temp_socket_path("seam-uds.sock");

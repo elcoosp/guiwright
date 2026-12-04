@@ -126,6 +126,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      # slint's software-renderer stack links fontconfig (the
+      # yeslogic-fontconfig-sys crate) — a slint-graph requirement, never
+      # a main-workspace one.
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libfontconfig1-dev
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |

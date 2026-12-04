@@ -14,6 +14,8 @@
 //! `contract.rs` doc example). A normal test sweep runs the guard with
 //! the env unset, so the child body no-ops.
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use guiwright_cli::ConnectTarget;

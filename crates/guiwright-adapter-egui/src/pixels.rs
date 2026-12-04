@@ -42,11 +42,22 @@ fn padded_bytes_per_row(width: u32) -> u32 {
     unpadded.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT
 }
 
+/// Serializes wgpu instance/device creation. The test harness runs the
+/// pixel tests in parallel, and concurrent `request_adapter`/
+/// `request_device` against a software driver (CI linux rides lavapipe)
+/// is not thread-safe — it segfaults (SIGSEGV) under load. A real GPU is
+/// unaffected (the lock is uncontended); the software path pays a one-
+/// time serialization at probe.
+static WGPU_PROBE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 impl PixelBackend {
     /// Probe for a headless adapter (no compatible surface — §11
     /// "windowless"). The failure mode is a string, not a panic: a
     /// GPU-less host is a supported configuration (the graceful row).
     pub fn probe() -> Result<Self, String> {
+        let _guard = WGPU_PROBE_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter =
             pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))

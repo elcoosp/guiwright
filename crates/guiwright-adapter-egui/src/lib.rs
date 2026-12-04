@@ -369,6 +369,10 @@ impl FrameworkAdapter for EguiAdapter {
             backend.remember(pass_nr, physical, rendered.clone());
             rgba = Some(rendered);
         }
+        // Textures are either applied by the pixel path (above) or dropped
+        // when no pixel backend is present (hash-only hosts never apply
+        // deltas — there is no atlas to feed).
+        output.drop_without_applying_deltas();
         let stamp = FrameStamp {
             seq: self.frame_seq,
             hash,

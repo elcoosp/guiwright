@@ -8,6 +8,8 @@
 //! binary socket philosophy"* — the reader serves the newest committed
 //! frame's RGBA8 bytes with the session's frame seq, no wire change.
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use guiwright_core::test_util::Fixture;

@@ -7,6 +7,8 @@
 //! counting, list mode (no live app needed), shard filtering, workers > 1,
 //! CLI target override over the spec target, and the report files.
 
+#![cfg(unix)]
+
 use std::path::{Path, PathBuf};
 
 use guiwright_cli::ConnectTarget;

@@ -17,7 +17,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use tokio::net::{TcpListener, UnixListener};
+#[cfg(unix)]
+use tokio::net::UnixListener;
+use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 use tracing_subscriber::layer::SubscriberExt;
 
@@ -31,7 +33,9 @@ use guiwright_proto::schema::{
     VideoV1, WindowInfoV1, WindowV1,
 };
 use guiwright_proto::tcp;
-use guiwright_proto::uds::{self, Handler};
+#[cfg(unix)]
+use guiwright_proto::uds;
+use guiwright_proto::uds::Handler;
 use guiwright_proto::ws;
 
 use crate::adapter::InputEvent;
@@ -287,6 +291,7 @@ where
 
 /// Like [`spawn_session_server`], with the full [`ServerOptions`] knobs —
 /// the boot seams (§14) and the log tail (the log-tail milestone).
+#[cfg(unix)]
 pub fn spawn_session_server_with<A, F>(
     path: PathBuf,
     make_adapter: F,
@@ -299,6 +304,24 @@ where
     let _ = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path)?;
     GwpServerHandle::start(listener, Endpoint::Uds(path), make_adapter, options)
+}
+
+/// Non-unix stub: the UDS server boot is unix-only (§7 "UDS default;
+/// also TCP for CI containers"). The transport-blind callers compile
+/// unchanged and answer the honest platform error.
+#[cfg(not(unix))]
+pub fn spawn_session_server_with<A, F>(
+    _path: PathBuf,
+    _make_adapter: F,
+    _options: ServerOptions,
+) -> Result<GwpServerHandle, GwpError>
+where
+    A: FrameworkAdapter,
+    F: FnOnce() -> A + Send + 'static,
+{
+    Err(GwpError::Protocol(
+        "UDS transport is not available on this platform".into(),
+    ))
 }
 
 impl GwpServerHandle {
@@ -551,6 +574,7 @@ pub trait Transport: Send + 'static {
     ) -> BoxServeFuture;
 }
 
+#[cfg(unix)]
 impl Transport for UnixListener {
     fn into_serve<H: Handler>(
         self,

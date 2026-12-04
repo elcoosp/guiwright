@@ -4,6 +4,8 @@
 //! `gwtrace/v1 (live)` — the M23 emitter fed by a running session, no
 //! protocol change (the capture rides the M12 subscribe vocabulary).
 
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use guiwright_cli::ConnectTarget;

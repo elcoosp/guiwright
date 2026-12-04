@@ -8,6 +8,8 @@
 //! pattern (M7): updates pushed into the shared vec from the test thread
 //! land on the session's next pump.
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

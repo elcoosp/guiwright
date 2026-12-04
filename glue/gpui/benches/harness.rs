@@ -21,7 +21,7 @@ fn gpui_introspection(c: &mut criterion::Criterion) {
         b.iter_custom(|iters| {
             let start = Instant::now();
             for _ in 0..iters {
-                let _ = adapter.introspect_once();
+                let _ = adapter.fold_pass();
             }
             start.elapsed()
         });

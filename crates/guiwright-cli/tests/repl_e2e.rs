@@ -8,6 +8,8 @@
 //! transport parity on the same conversation; the video test exercises
 //! the §10 domain end-to-end.
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

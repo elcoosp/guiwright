@@ -11,6 +11,8 @@
 //! already names the current position replays nothing — the reconnecting
 //! viewer skips the re-dump it used to pay unconditionally.
 
+#![cfg(unix)]
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 

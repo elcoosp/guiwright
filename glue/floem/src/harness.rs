@@ -186,7 +186,7 @@ pub struct FloemAdapter {
     readers: ReaderMap,
     /// The §13 overlay binding (m86): the active plan + the engine's
     /// overlay host — the present-path hook the real floem surface
-    /// routes (`WindowHandle` post-paint → PaintOps, mirrored per
+    /// routes (`WindowHandle` post-paint → `PaintOps`, mirrored per
     /// contract.rs). `render_frame` extends its scene with the host's
     /// ops, so the overlay composites onto the presented pixels.
     overlay_plan: Option<OverlayPlan>,
@@ -560,6 +560,36 @@ impl FloemAdapter {
             "hit test resolved `{hit}` at ({x},{y}); no decorated ancestor carries `{test_id}`"
         )))
     }
+
+    /// One tiny-skia raster of the walked view geometry (§4.7
+    /// contribution 2's driver-side half): fresh fold, one scene (app +
+    /// overlay), one surface paint. Shared by `render_frame`,
+    /// `last_frame` and the pump's cache priming.
+    fn raster(&mut self, width: u32, height: u32) -> Result<RasterFrame, AdapterError> {
+        if (self.paint.width(), self.paint.height()) != (width, height) {
+            self.paint = PaintState::new(width, height)
+                .map_err(|err| AdapterError::Internal(format!("floem paint state: {err}")))?;
+        }
+        // One fresh fold: the raster reflects the tree the session
+        // reads (geometry, order and content all real).
+        let report = self.walk_view();
+        self.engine.rebuild(&report);
+        // One scene, app + overlay (§13 present-time composition, m86):
+        // the overlay host's ops paint after the app's own, so the
+        // outline + badges land on top of the presented pixels.
+        let mut ops = paint_ops(&report);
+        if let Some(plan) = self.overlay_plan.as_ref() {
+            ops.extend(self.overlay_host.present(plan));
+        }
+        self.paint.paint(&ops);
+        let pixels: std::sync::Arc<[u8]> = std::sync::Arc::from(self.paint.rgba());
+        let hash = self.paint.strided_hash();
+        Ok(RasterFrame {
+            pixels,
+            size: (width, height),
+            hash,
+        })
+    }
 }
 
 /// `ViewId`'s stable opaque handle (the engine's `u64` identity, §8.2
@@ -879,36 +909,6 @@ impl FrameworkAdapter for FloemAdapter {
         Ok(ClockState {
             virtual_time: Some(Duration::from_millis(self.virtual_ms)),
             paused: self.paused,
-        })
-    }
-
-    /// One tiny-skia raster of the walked view geometry (§4.7
-    /// contribution 2's driver-side half): fresh fold, one scene (app +
-    /// overlay), one surface paint. Shared by `render_frame`,
-    /// `last_frame` and the pump's cache priming.
-    fn raster(&mut self, width: u32, height: u32) -> Result<RasterFrame, AdapterError> {
-        if (self.paint.width(), self.paint.height()) != (width, height) {
-            self.paint = PaintState::new(width, height)
-                .map_err(|err| AdapterError::Internal(format!("floem paint state: {err}")))?;
-        }
-        // One fresh fold: the raster reflects the tree the session
-        // reads (geometry, order and content all real).
-        let report = self.walk_view();
-        self.engine.rebuild(&report);
-        // One scene, app + overlay (§13 present-time composition, m86):
-        // the overlay host's ops paint after the app's own, so the
-        // outline + badges land on top of the presented pixels.
-        let mut ops = paint_ops(&report);
-        if let Some(plan) = self.overlay_plan.as_ref() {
-            ops.extend(self.overlay_host.present(plan));
-        }
-        self.paint.paint(&ops);
-        let pixels: std::sync::Arc<[u8]> = std::sync::Arc::from(self.paint.rgba());
-        let hash = self.paint.strided_hash();
-        Ok(RasterFrame {
-            pixels,
-            size: (width, height),
-            hash,
         })
     }
 
