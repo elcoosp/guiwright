@@ -22,12 +22,118 @@ use serde::Deserialize;
 use crate::ShotError;
 use crate::diff::DEFAULT_THRESHOLD;
 
-/// Top-level `Guiwright.toml` (only the screenshot section is defined at
-/// M1; unknown keys are ignored so app configs stay forward-compatible).
+/// Top-level `Guiwright.toml` (the screenshot section is the original M1
+/// surface; the timeouts/trace/baseline/runner sections are the P1.6 growth
+/// into the project config a suite expects — unknown keys are ignored so app
+/// configs stay forward-compatible).
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct GuiwrightConfig {
     pub screenshots: ScreenshotsConfig,
+    /// `[timeouts]` — the action/assert defaults (P1.6). Previously the 5 s
+    /// `DEFAULT_TIMEOUT` was unreachable except per-call `with_timeout`; now
+    /// the project config sets it.
+    pub timeouts: TimeoutsConfig,
+    /// `[trace]` — trace recording mode (P1.6).
+    pub trace: TraceConfig,
+    /// `baseline_dir` — where screenshot baselines live (P1.6). `None` falls
+    /// back to the per-test context default.
+    pub baseline_dir: Option<String>,
+    /// `[runner]` — runner defaults (workers/retries/shard) for the CLI (P1.6).
+    pub runner: RunnerConfig,
+}
+
+/// Default action/assert timeout in milliseconds (Playwright's 5 s).
+pub const DEFAULT_TIMEOUT_MS: u64 = 5_000;
+
+/// `[timeouts]` (P1.6): action and assertion defaults, in milliseconds.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct TimeoutsConfig {
+    pub action: Option<u64>,
+    pub assert: Option<u64>,
+}
+
+impl TimeoutsConfig {
+    /// The action timeout (default 5 s), env-overridable per call via
+    /// [`GuiwrightConfig::with_env`].
+    pub fn action(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(self.action.unwrap_or(DEFAULT_TIMEOUT_MS))
+    }
+
+    /// The assertion timeout (default 5 s).
+    pub fn assert(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(self.assert.unwrap_or(DEFAULT_TIMEOUT_MS))
+    }
+}
+
+/// `[trace]` (P1.6): when to record a `gwtrace/v1` archive.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct TraceConfig {
+    pub mode: TraceMode,
+}
+
+impl Default for TraceConfig {
+    fn default() -> Self {
+        Self {
+            mode: TraceMode::Off,
+        }
+    }
+}
+
+/// Trace recording mode (P1.6). `OnFailure` records and keeps the archive
+/// only when the test fails (the §12 "open on failure" default); `On` keeps
+/// every archive; `Off` records nothing.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum TraceMode {
+    #[default]
+    Off,
+    On,
+    OnFailure,
+}
+
+/// `[runner]` (P1.6): CLI runner defaults. `None` fields fall back to the
+/// runner's own built-in defaults.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct RunnerConfig {
+    pub workers: Option<usize>,
+    pub retries: Option<u32>,
+    pub shard: Option<String>,
+}
+
+impl GuiwrightConfig {
+    /// Apply environment overrides (P1.6): `GUIWRIGHT_TIMEOUT_ACTION` /
+    /// `GUIWRIGHT_TIMEOUT_ASSERT` (ms), `GUIWRIGHT_TRACE_MODE`
+    /// (off|on|on-failure), `GUIWRIGHT_BASELINE_DIR`. Invalid values are
+    /// ignored (the config value stands) — a bad env var never panics a run.
+    pub fn with_env(mut self) -> Self {
+        if let Ok(ms) = std::env::var("GUIWRIGHT_TIMEOUT_ACTION") {
+            if let Ok(ms) = ms.parse::<u64>() {
+                self.timeouts.action = Some(ms);
+            }
+        }
+        if let Ok(ms) = std::env::var("GUIWRIGHT_TIMEOUT_ASSERT") {
+            if let Ok(ms) = ms.parse::<u64>() {
+                self.timeouts.assert = Some(ms);
+            }
+        }
+        if let Ok(mode) = std::env::var("GUIWRIGHT_TRACE_MODE") {
+            self.trace.mode = match mode.as_str() {
+                "on" => TraceMode::On,
+                "on-failure" => TraceMode::OnFailure,
+                _ => TraceMode::Off,
+            };
+        }
+        if let Ok(dir) = std::env::var("GUIWRIGHT_BASELINE_DIR") {
+            if !dir.is_empty() {
+                self.baseline_dir = Some(dir);
+            }
+        }
+        self
+    }
 }
 
 /// Tolerances with per-OS overrides (kittest.toml shape, §10).
@@ -99,11 +205,12 @@ pub fn parse_config(bytes: &str) -> Result<GuiwrightConfig, ShotError> {
 /// Load `Guiwright.toml` from a directory (missing file = defaults — a
 /// project without visual tolerances gets the kittest defaults, §10).
 pub fn load_from_dir(dir: &Path) -> Result<GuiwrightConfig, ShotError> {
-    match std::fs::read_to_string(dir.join("Guiwright.toml")) {
-        Ok(text) => parse_config(&text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(GuiwrightConfig::default()),
-        Err(e) => Err(ShotError::Io(e)),
-    }
+    let config = match std::fs::read_to_string(dir.join("Guiwright.toml")) {
+        Ok(text) => parse_config(&text)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => GuiwrightConfig::default(),
+        Err(e) => return Err(ShotError::Io(e)),
+    };
+    Ok(config.with_env())
 }
 
 #[cfg(test)]
@@ -180,5 +287,49 @@ mod tests {
     fn malformed_config_is_a_soft_error() {
         let err = parse_config("[screenshots\nthreshold = ").expect_err("toml error");
         assert!(err.to_string().contains("config"), "{err}");
+    }
+
+    #[test]
+    fn timeouts_default_to_five_seconds() {
+        let cfg = parse_config("").expect("empty");
+        assert_eq!(cfg.timeouts.action(), std::time::Duration::from_secs(5));
+        assert_eq!(cfg.timeouts.assert(), std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn timeouts_parse_from_the_config() {
+        let cfg = parse_config(
+            r"
+            [timeouts]
+            action = 2000
+            assert = 8000
+            ",
+        )
+        .expect("parse");
+        assert_eq!(cfg.timeouts.action().as_millis(), 2000);
+        assert_eq!(cfg.timeouts.assert().as_millis(), 8000);
+    }
+
+    #[test]
+    fn trace_and_runner_sections_parse() {
+        let cfg = parse_config(
+            r#"
+            baseline_dir = "tests/screenshots"
+
+            [trace]
+            mode = "on-failure"
+
+            [runner]
+            workers = 4
+            retries = 2
+            shard = "1/3"
+            "#,
+        )
+        .expect("parse");
+        assert_eq!(cfg.trace.mode, TraceMode::OnFailure);
+        assert_eq!(cfg.baseline_dir.as_deref(), Some("tests/screenshots"));
+        assert_eq!(cfg.runner.workers, Some(4));
+        assert_eq!(cfg.runner.retries, Some(2));
+        assert_eq!(cfg.runner.shard.as_deref(), Some("1/3"));
     }
 }
