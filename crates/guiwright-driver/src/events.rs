@@ -7,7 +7,7 @@
 //! Backpressure is the §15.6 bounded queue: each connection holds an
 //! `EVENT_QUEUE_CAPACITY` channel; a slow client's queue drops events
 //! (`try_send` never blocks the UI thread) and the seq numbers on
-//! [`EventV1::TreeChanged`] / [`EventV1::FramePresented`] expose the gap.
+//! `EventV1::TreeChanged` / `EventV1::FramePresented` expose the gap.
 
 use tokio::sync::mpsc;
 
