@@ -61,9 +61,24 @@ use quote::quote;
 use syn::{ItemFn, ReturnType, parse_macro_input};
 
 /// The `#[test]` attribute (used as `#[guiwright_kit::test]`).
+///
+/// Two launcher forms:
+///
+/// * `#[guiwright_kit::test]` — launches the built-in fixture
+///   (`guiwright_kit::App::launch_fixture`); the body takes
+///   `app: &mut App` (the mock adapter).
+/// * `#[guiwright_kit::test(app = my_app())]` — launches the app the
+///   attribute expression returns (`App::launch(name, adapter)` for a
+///   real framework); the body takes `app: &mut App<MyAdapter>`. This is
+///   the form real-app tests use — it keeps the macro's artifact wiring,
+///   trace-on-failure deep link and outcome reporting.
 #[proc_macro_attribute]
-pub fn test(_attr: TokenStream, item: TokenStream) -> TokenStream {
+pub fn test(attr: TokenStream, item: TokenStream) -> TokenStream {
     let input = parse_macro_input!(item as ItemFn);
+    let launcher = match parse_launcher(attr) {
+        Ok(launcher) => launcher,
+        Err(err) => return err.to_compile_error().into(),
+    };
     let name = &input.sig.ident;
     let vis = &input.vis;
     let attrs = &input.attrs;
@@ -115,17 +130,46 @@ pub fn test(_attr: TokenStream, item: TokenStream) -> TokenStream {
         },
     };
 
+    // The launcher: `app = <expr>` uses the expression (an `App<A>` the
+    // caller built); no attribute uses the built-in fixture. The body's
+    // first-argument type is the caller's (`&mut App` for the fixture,
+    // `&mut App<MyAdapter>` for a real launcher) — the macro never names
+    // the adapter type, so both forms type-check unchanged.
+    let launch = if let Some(expr) = launcher {
+        quote! { let mut __gw_app = #expr; }
+    } else {
+        quote! { let mut __gw_app = guiwright_kit::App::launch_fixture(__GW_NAME); }
+    };
+
     let expanded = quote! {
         #(#attrs)*
         #[::core::prelude::v1::test]
         #vis fn #name() {
             const __GW_NAME: &str = stringify!(#name);
             fn __gw_body(#app_arg) #output #body
-            let mut __gw_app = guiwright_kit::App::launch_fixture(__GW_NAME);
+            #launch
             #outcome
         }
     };
     expanded.into()
+}
+
+/// Parse the `#[test(...)]` attribute: empty → the fixture launcher;
+/// `app = <expr>` → the expression launcher. Any other shape is a typed
+/// compile error naming the accepted form.
+fn parse_launcher(attr: TokenStream) -> Result<Option<TokenStream2>, syn::Error> {
+    if attr.is_empty() {
+        return Ok(None);
+    }
+    let meta = syn::parse2::<syn::MetaNameValue>(attr.into())?;
+    if !meta.path.is_ident("app") {
+        return Err(syn::Error::new_spanned(
+            &meta.path,
+            "#[guiwright_kit::test] accepts only `app = <expr>` (an expression returning `guiwright_kit::App`)",
+        ));
+    }
+    let value = &meta.value;
+    Ok(Some(quote! { #value }))
 }
 
 /// The `#[seam]` attribute (§14 state seams; used as `#[guiwright_kit::seam]`).
@@ -144,7 +188,7 @@ pub fn seam(_attr: TokenStream, item: TokenStream) -> TokenStream {
     let expanded = quote! {
         #input
 
-        /// Registers `#id_literal` into a [`::guiwright_kit::SeamRegistry`]
+        /// Registers `#id_literal` into a `guiwright_kit::SeamRegistry`
         /// (§14). The hook compiles into a `run_in` task: the adapter's
         /// runner context is downcast to the state type, so the seam writes
         /// app state **inside the runner's context**.
@@ -162,7 +206,7 @@ pub fn seam(_attr: TokenStream, item: TokenStream) -> TokenStream {
 }
 
 /// The `register_seams!` function-like macro (§14 app boot): expands to an
-/// expression that builds a [`::guiwright_kit::SeamRegistry`] with the
+/// expression that builds a `guiwright_kit::SeamRegistry` with the
 /// `#[seam]`-generated registration functions:
 ///
 /// ```ignore
