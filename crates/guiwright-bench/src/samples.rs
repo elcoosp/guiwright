@@ -2231,8 +2231,8 @@ pub fn client_wait_satisfied() -> Duration {
 
 // --- Client seam aim-and-act sample (the §7 loop on the seam, m47) -----------
 
-/// §15.1 `client_resolve_act`: one [`ClientConn::resolve`] → one
-/// [`ClientConn::action`] over the in-process door (m47 — the §7
+/// §15.1 `client_resolve_act`: one `ClientConn::resolve` → one
+/// `ClientConn::action` over the in-process door (m47 — the §7
 /// locate-and-act loop as typed seam sugar): the strict resolve with the
 /// driver's auto-wait (the wire `Resolve` path, the `resolve_cached_index`
 /// index answer), then the action on that row (the `wire_action` act-time
@@ -2937,7 +2937,7 @@ pub fn client_video() -> Duration {
 /// §15.1 `client_input`: one `ClientConn::input` call over the in-process
 /// door (m56) — a two-move pointer batch riding the `Input` domain's
 /// rendezvous pump, the reply's frame seq marshalled into the
-/// [`InputReceipt`] carrier. The measured operation is the round trip
+/// `InputReceipt` carrier. The measured operation is the round trip
 /// (injection + pump), the same shape the TS client's `input(events)` has
 /// spoken since M7.
 pub fn client_input() -> Duration {
@@ -2990,7 +2990,7 @@ pub fn client_input() -> Duration {
 /// §15.1 `client_tree_snapshot`: one `ClientConn::tree_snapshot` call over
 /// the in-process door (m57) — the §7 summary read riding the
 /// `TreeSnapshot` domain, the reply's generation + node count marshalled
-/// into the [`TreeSnapshotSummary`] carrier. The measured operation is the
+/// into the `TreeSnapshotSummary` carrier. The measured operation is the
 /// round trip (the pump + the count), the same shape the TS client's
 /// `treeSnapshot()` has spoken since its M3 landing.
 pub fn client_tree_snapshot() -> Duration {
