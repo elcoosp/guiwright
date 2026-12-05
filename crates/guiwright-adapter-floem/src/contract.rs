@@ -74,7 +74,7 @@
 //!
 //! The binding as **compilable, runnable code**:
 //! `examples/downstream-glue/floem` (its own workspace, dependency-free)
-//! implements [`FrameworkAdapter`] over a floem-shaped **mirror** — the
+//! implements `FrameworkAdapter` over a floem-shaped **mirror** — the
 //! exact `TestRoot`/`HeadlessHarness`/`ViewId`/`Event` surface this
 //! contract documents, scripted — through this crate's engine modules:
 //! the [`crate::logical::FloemLogicalTree`] fold over `ViewReport`s, the
