@@ -41,7 +41,7 @@ pub async fn serve<H: Handler>(listener: UnixListener, mut make_handler: impl Fn
 }
 
 /// Client half of a UDS session. The conversation (handshake, requests,
-/// event buffering) is the shared [`crate::conn::ClientCore`]; this type
+/// event buffering) is the shared `crate::conn::ClientCore`; this type
 /// only owns the socket.
 #[cfg(unix)]
 #[derive(Debug)]
