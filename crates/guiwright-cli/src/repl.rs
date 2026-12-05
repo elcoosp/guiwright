@@ -2812,6 +2812,16 @@ fn render_selector(selector: &SelectorV1) -> String {
         SelectorV1::Has { source, has } => {
             format!("{} has {}", render_selector(source), render_selector(has))
         }
+        SelectorV1::Or(arms) => arms
+            .iter()
+            .map(render_selector)
+            .collect::<Vec<_>>()
+            .join(" || "),
+        SelectorV1::And(arms) => arms
+            .iter()
+            .map(render_selector)
+            .collect::<Vec<_>>()
+            .join(" && "),
     }
 }
 
