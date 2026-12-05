@@ -28,8 +28,14 @@ mod input;
 pub mod overlay;
 mod pixels;
 
+// Re-export the AccessKit vocabulary this adapter's tree speaks in (P1.2):
+// the adapter and the kit resolve against the same `accesskit` pin, so a
+// single `guiwright_kit::accesskit::Role` (or `guiwright_adapter_egui::
+// accesskit::Role`) is the one type the whole test uses.
+pub use accesskit;
 pub use input::translate_input;
 
+use std::any::Any;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -70,6 +76,11 @@ pub struct EguiAdapter {
     pixels: PixelProbe,
     /// The last presented frame's stamp (the pump's, or a fresh render's).
     last_stamp: Option<FrameStamp>,
+    /// The app state the §14 state seams operate on (P2): attached via
+    /// [`EguiAdapter::with_state`], taken out for the duration of a
+    /// [`run_in`](FrameworkAdapter::run_in) task and put back after — the
+    /// mock's model, so `app.reset_state()` works for egui the same way.
+    state: Option<Box<dyn Any>>,
 }
 
 /// One cached pixel frame: its presented stamp, physical size, buffer.
@@ -129,13 +140,43 @@ impl EguiAdapter {
             overlay: None,
             pixels: PixelProbe::Unprobed,
             last_stamp: None,
+            state: None,
         }
+    }
+
+    /// Bridge a stateful app (the `eframe::App` shape) into the adapter
+    /// (P1.8): keep your app struct and the `ui(&mut self, ctx)` method you
+    /// extracted from `eframe::App::update`, and the adapter calls it once
+    /// per pass — no `eframe` dependency, no window.
+    ///
+    /// ```ignore
+    /// struct MyApp { count: u32 }
+    /// impl MyApp {
+    ///     fn ui(&mut self, ctx: &egui::Context) { /* your widgets */ }
+    /// }
+    /// // eframe::App::update calls self.ui(ctx); the test reuses it:
+    /// let adapter = EguiAdapter::from_ui(MyApp { count: 0 }, |app, ctx| app.ui(ctx));
+    /// ```
+    pub fn from_ui<A: 'static>(mut app: A, mut ui: impl FnMut(&mut A, &Context) + 'static) -> Self {
+        // The closure owns the app; the adapter's `FnMut(&Context)` shape is
+        // unchanged, so every pump, input and a11y path is identical.
+        Self::new(move |ctx| ui(&mut app, ctx))
     }
 
     /// Logical window size in points (default 800×600).
     pub fn with_screen_size(mut self, width: f32, height: f32) -> Self {
         self.screen_rect =
             egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::new(width, height));
+        self
+    }
+
+    /// Attach the app state the §14 state seams operate on (P2): the value
+    /// a [`run_in`](FrameworkAdapter::run_in) task receives as `&mut dyn Any`
+    /// (downcast to your concrete type inside the seam). Without it, a seam
+    /// answers [`AdapterError::Unsupported`] — the same contract the mock's
+    /// [`with_state`](guiwright_driver::mock::MockAdapter::with_state) sets.
+    pub fn with_state(mut self, state: impl Any + Send) -> Self {
+        self.state = Some(Box::new(state));
         self
     }
 
@@ -484,6 +525,19 @@ impl FrameworkAdapter for EguiAdapter {
     fn show_overlay(&mut self, plan: Option<&OverlayPlan>) -> Result<(), AdapterError> {
         self.overlay = plan.cloned();
         Ok(())
+    }
+
+    /// §14 state seams (P2): run `task` against the state attached via
+    /// [`EguiAdapter::with_state`], then put it back — the mock's model,
+    /// so per-test `reset_state()` works for egui. Without attached state
+    /// this is the honest capability-matrix "no" ([`AdapterError::Unsupported`]).
+    fn run_in(&mut self, task: guiwright_driver::seams::SeamTask) -> Result<String, AdapterError> {
+        let mut state = self.state.take().ok_or_else(|| {
+            AdapterError::Unsupported("run_in (state seams, §14) — attach state via with_state")
+        })?;
+        let result = task(state.as_mut());
+        self.state = Some(state);
+        result.map_err(AdapterError::Internal)
     }
 
     fn clock(&mut self, cmd: ClockCmd) -> Result<ClockState, AdapterError> {
