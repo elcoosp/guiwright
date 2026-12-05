@@ -5,7 +5,7 @@
 //!
 //! The archive-first trace flow answers for finished runs; the capture
 //! answers for runs that are still going: attach the M18
-//! [`LiveFeed`](guiwright_viewer::LiveFeed) over the remote-to-self
+//! [`LiveFeed`] over the remote-to-self
 //! door (the m16 handle's clone-and-connect contract — the feed rides a
 //! second connection beside the test body's), pump on its own thread
 //! while the test acts over the same door, and `finish` writes M23's
