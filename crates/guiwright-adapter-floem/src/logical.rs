@@ -1,5 +1,5 @@
 //! The Level-2 tree state machine: [`ViewReport`]s in, a synthesized
-//! AccessKit-shaped [`LogicalTreeDiff`](guiwright_driver::adapter::LogicalTreeDiff)
+//! AccessKit-shaped [`LogicalTreeDiff`]
 //! out (§4.7, §6.1 "Level-2 fallback: geometry + role/label polling").
 //!
 //! Identity model: a floem `ViewId` (slotmap index, carried as `u64`) is
