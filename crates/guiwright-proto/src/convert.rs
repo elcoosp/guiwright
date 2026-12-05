@@ -138,6 +138,8 @@ impl From<Selector> for SelectorV1 {
                 source: Box::new((*source).into()),
                 has: Box::new((*has).into()),
             },
+            Selector::Or(arms) => SelectorV1::Or(arms.into_iter().map(Into::into).collect()),
+            Selector::And(arms) => SelectorV1::And(arms.into_iter().map(Into::into).collect()),
         }
     }
 }
@@ -197,6 +199,8 @@ impl From<SelectorV1> for Selector {
                 source: Box::new((*source).into()),
                 has: Box::new((*has).into()),
             },
+            SelectorV1::Or(arms) => Selector::Or(arms.into_iter().map(Into::into).collect()),
+            SelectorV1::And(arms) => Selector::And(arms.into_iter().map(Into::into).collect()),
         }
     }
 }
