@@ -82,6 +82,11 @@ pub struct TestOptions {
     /// `--shard k/n` (1-indexed): run scenarios where `index % n == k-1`
     /// over the deterministically sorted discovery list.
     pub shard: Option<(u32, u32)>,
+    /// `--repeat-each N` (P2 flake tooling): run every scenario N times;
+    /// a scenario that passes some runs and fails others is reported
+    /// [`ScenarioStatus::Flaky`] (the "names the wait that varied" flake
+    /// report). `0`/`1` = run once (the default).
+    pub repeat_each: u32,
     /// Print the discovered scenario ids and exit — no wire traffic.
     pub list: bool,
     /// Suppress per-scenario progress lines.
@@ -242,11 +247,89 @@ fn shard_keeps(index: usize, shard: (u32, u32)) -> bool {
     (index as u64 % u64::from(n)) == (u64::from(k) - 1)
 }
 
+/// Expand `--repeat-each N` (P2 flake tooling): every case becomes N runs
+/// (name suffixed `#k` so the report is unambiguous). `N <= 1` is a no-op.
+fn expand_repeats(cases: Vec<Case>, repeat_each: u32) -> Vec<Case> {
+    if repeat_each <= 1 {
+        return cases;
+    }
+    let mut expanded = Vec::with_capacity(cases.len() * repeat_each as usize);
+    for case in &cases {
+        for k in 0..repeat_each {
+            let mut c = case.clone();
+            c.name = format!("{}#{k}", case.name);
+            expanded.push(c);
+        }
+    }
+    expanded
+}
+
+/// Collapse `--repeat-each` runs (name suffixed `#k`, `repeat_each` per
+/// scenario, in order) into one record per scenario: all pass → pass; all
+/// fail → fail (first error kept); a mix → [`ScenarioStatus::Flaky`] — the
+/// flake report that names the scenario whose outcome varied across runs.
+fn collapse_repeats(records: &[ScenarioRecord], repeat_each: u32) -> Vec<ScenarioRecord> {
+    use crate::report::ScenarioStatus;
+    let n = repeat_each as usize;
+    let mut out = Vec::with_capacity(records.len().div_ceil(n));
+    for group in records.chunks(n) {
+        let Some(first) = group.first() else {
+            continue;
+        };
+        let passed = group
+            .iter()
+            .filter(|r| r.status == ScenarioStatus::Passed)
+            .count();
+        let failed = group
+            .iter()
+            .filter(|r| r.status == ScenarioStatus::Failed)
+            .count();
+        let mut record = first.clone();
+        // Strip the `#k` suffix the expansion added.
+        if let Some(base) = record.name.rsplit_once('#').map(|(b, _)| b) {
+            record.name = base.to_string();
+        }
+        record.duration_ms = group.iter().map(|r| r.duration_ms).sum();
+        record.attempts = group.len() as u32;
+        record.status = if failed == 0 {
+            ScenarioStatus::Passed
+        } else if passed == 0 {
+            ScenarioStatus::Failed
+        } else {
+            ScenarioStatus::Flaky
+        };
+        if record.status == ScenarioStatus::Passed {
+            record.error = None;
+        }
+        out.push(record);
+    }
+    out
+}
+
 fn now_ms() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or_default()
+}
+
+/// `--list` mode: the scenario ids (`<file> :: <name>`), no scenarios run.
+fn list_outcome(cases: &[Case], opts: &TestOptions) -> RunOutcome {
+    let listed = cases
+        .iter()
+        .map(|case| format!("{} :: {}", case.file, case.name))
+        .collect();
+    RunOutcome {
+        report: RunReport {
+            started_ms: now_ms(),
+            duration_ms: 0,
+            workers: opts.workers.max(1),
+            shard: opts.shard,
+            scenarios: Vec::new(),
+        },
+        failed: false,
+        listed: Some(listed),
+    }
 }
 
 /// Run the discovered specs. `on_finish` (when given) receives every
@@ -267,27 +350,20 @@ pub async fn run(
             .collect();
     }
     if opts.list {
-        let listed = cases
-            .iter()
-            .map(|case| format!("{} :: {}", case.file, case.name))
-            .collect();
-        return Ok(RunOutcome {
-            report: RunReport {
-                started_ms: now_ms(),
-                duration_ms: 0,
-                workers: opts.workers.max(1),
-                shard: opts.shard,
-                scenarios: Vec::new(),
-            },
-            failed: false,
-            listed: Some(listed),
-        });
+        return Ok(list_outcome(&cases, opts));
     }
     if cases.is_empty() {
         return Err(RunnerError::Config(
             "no scenarios to run — the shard filter matched nothing".into(),
         ));
     }
+
+    // `--repeat-each N` (P2 flake tooling): expand every case into N runs
+    // (name suffixed `#k` so the report is unambiguous), then collapse the
+    // runs back into one record per scenario below — mixed pass/fail is
+    // the flake signal.
+    let repeat_each = opts.repeat_each.max(1);
+    cases = expand_repeats(cases, repeat_each);
 
     let target = opts.target.as_ref().ok_or_else(|| {
         RunnerError::Config(
@@ -341,6 +417,11 @@ pub async fn run(
             .take()
             .expect("every scenario produced a record");
         scenarios.push(record);
+    }
+    // Collapse `--repeat-each` runs back to one record per scenario: all
+    // pass → pass; all fail → fail; a mix → the flake signal.
+    if repeat_each > 1 {
+        scenarios = collapse_repeats(&scenarios, repeat_each);
     }
     let failed = scenarios.iter().any(|r| r.status == ScenarioStatus::Failed);
     let report = RunReport {
@@ -643,6 +724,48 @@ pub fn write_reports(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::report::ScenarioStatus;
+
+    fn rec(name: &str, status: ScenarioStatus) -> ScenarioRecord {
+        ScenarioRecord {
+            file: "f.spec.toml".into(),
+            name: name.into(),
+            status,
+            attempts: 1,
+            duration_ms: 10,
+            error: (status == ScenarioStatus::Failed).then(|| "boom".into()),
+            artifacts: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn collapse_repeats_reports_flaky_on_a_mix() {
+        // Two scenarios, repeated twice: alpha passes both, beta mixes.
+        let records = vec![
+            rec("alpha#0", ScenarioStatus::Passed),
+            rec("alpha#1", ScenarioStatus::Passed),
+            rec("beta#0", ScenarioStatus::Passed),
+            rec("beta#1", ScenarioStatus::Failed),
+        ];
+        let out = collapse_repeats(&records, 2);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].name, "alpha");
+        assert_eq!(out[0].status, ScenarioStatus::Passed);
+        assert_eq!(out[1].name, "beta");
+        assert_eq!(out[1].status, ScenarioStatus::Flaky);
+        assert_eq!(out[1].attempts, 2);
+    }
+
+    #[test]
+    fn collapse_repeats_all_fail_stays_failed() {
+        let records = vec![
+            rec("gamma#0", ScenarioStatus::Failed),
+            rec("gamma#1", ScenarioStatus::Failed),
+        ];
+        let out = collapse_repeats(&records, 2);
+        assert_eq!(out[0].status, ScenarioStatus::Failed);
+        assert_eq!(out[0].error.as_deref(), Some("boom"));
+    }
 
     #[test]
     fn shard_filter_interleaves_deterministically() {
