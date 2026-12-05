@@ -7,7 +7,7 @@
 //! * [`LiveTimeline`] — the sync accumulation model. Frame ticks, events,
 //!   logs and wire tree dumps land in [`ArchiveParts`]-shaped buffers and
 //!   [`LiveTimeline::timeline`] hands back the same scrubber
-//!   [`Timeline`](crate::timeline::Timeline) the archive path builds —
+//!   [`Timeline`] the archive path builds —
 //!   snapshot+diffs resolution included, one code path for both modes
 //!   (§12 "tree inspector at any point, resolved from snapshot+diffs").
 //! * [`LiveFeed`] — the async half: any [`guiwright_proto::ClientConn`]
