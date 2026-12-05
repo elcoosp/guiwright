@@ -123,7 +123,7 @@ pub fn render_html(archive: &TraceArchive, timeline: &Timeline) -> String {
 
 /// Render the self-contained viewer HTML for a **live capture** (§12's
 /// follow-on, M23): the same scrubber over everything a
-/// [`LiveTimeline`](crate::live::LiveTimeline) has accumulated — one
+/// [`LiveTimeline`] has accumulated — one
 /// payload builder, so live and archive emit the byte-identical template.
 /// The schema stamp reads `gwtrace/v1 (live)`: an honest marker that the
 /// payload is a capture point of a running session, not a finished
