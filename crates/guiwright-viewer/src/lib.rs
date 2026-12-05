@@ -19,7 +19,7 @@
 //! * [`overlay`] — the replayable §13 overlay (m8's named viewer gaps):
 //!   [`overlay::replay_plan`] rebuilds the deep-inspect plan —
 //!   full-tree badges, the recorded focus outlined — from a resolved
-//!   tree view through the same [`OverlayPlan::from_facts`] cost model
+//!   tree view through the same `OverlayPlan::from_facts` cost model
 //!   the live session speaks.
 //! * [`live`] — the M18 live mode: [`live::LiveFeed`] attaches to a
 //!   running GWP session over any [`guiwright_proto::ClientConn`] door
