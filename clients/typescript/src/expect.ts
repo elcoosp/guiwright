@@ -126,6 +126,7 @@ export class ExpectTracker {
    * the other kinds a Playwright `TextMatchV1`. */
   constructor(kind: "role", expected: string);
   constructor(kind: Exclude<ExpectKind, "role">, expected: TextMatchV1);
+  constructor(kind: ExpectKind, expected: string | TextMatchV1);
   constructor(kind: ExpectKind, expected: string | TextMatchV1) {
     this.kind = kind;
     this.expected = expected;
