@@ -1,0 +1,23 @@
+# Guiwright project config (P1.6). Copy into your crate root.
+
+# Screenshot tolerances (per-OS overrides).
+[screenshots]
+threshold = 0.6
+max_failed_pixels = 0
+
+# Default action / assert timeouts, in milliseconds (Playwright default 5 s).
+[timeouts]
+action = 5000
+assert = 5000
+
+# Trace recording: "off" | "on" | "on-failure".
+[trace]
+mode = "on-failure"
+
+# Where screenshot baselines live (relative to the crate root).
+baseline_dir = "tests/screenshots"
+
+# Runner defaults for `guiwright test`.
+[runner]
+workers = 4
+retries = 0
