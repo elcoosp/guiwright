@@ -1,0 +1,15 @@
+[package]
+name = "{{project-name}}"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "A guiwright end-to-end test scaffold ({{framework}} adapter)"
+
+[dependencies]
+guiwright-kit = "1"
+guiwright-adapter-{{framework}} = "1"
+{{#if (eq framework "egui")}}egui = "0.37"{{/if}}
+{{#if (eq framework "iced")}}iced = "0.13"{{/if}}
+
+[dev-dependencies]
