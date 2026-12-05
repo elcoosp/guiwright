@@ -11,7 +11,7 @@
 //! The same module is the reference implementation for downstream
 //! transports: an accept loop ([`serve`]) over a source of pre-connected
 //! streams plus a client wrapper around the shared
-//! [`crate::conn::ClientCore`]. TLS, a named-pipe bridge or an
+//! `crate::conn::ClientCore`. TLS, a named-pipe bridge or an
 //! in-memory mesh plug in the same way — the conversation never changes
 //! (§7 "the transport owns only its `connect`").
 
@@ -79,7 +79,7 @@ pub async fn serve<H: Handler>(listener: DuplexListener, mut make_handler: impl 
 }
 
 /// Client half of an embedded session. The conversation (handshake,
-/// requests, event buffering) is the shared [`crate::conn::ClientCore`];
+/// requests, event buffering) is the shared `crate::conn::ClientCore`;
 /// this type only owns the pipe.
 #[derive(Debug)]
 pub struct Client {
