@@ -1,5 +1,8 @@
 [workspace]
 resolver = "2"
+# The cargo-generate template is a scaffold with handlebars placeholders, not
+# a real package — keep cargo from trying to build it as a workspace member.
+exclude = ["examples/cargo-generate"]
 members = [
     "crates/guiwright-core",
     "crates/guiwright-proto",
