@@ -74,7 +74,7 @@
 //!
 //! The binding as **compilable, runnable code**:
 //! `examples/downstream-glue/gpui` (its own workspace, dependency-free)
-//! implements [`FrameworkAdapter`] over a gpui-shaped **mirror** — the
+//! implements `FrameworkAdapter` over a gpui-shaped **mirror** — the
 //! exact surface this contract's table maps, scripted
 //! (`Window::dispatch_event(PlatformInput)`, per-frame
 //! `a11y_tree_update`, `Entity` reads, `VisualTestContext`, the seeded
