@@ -66,6 +66,28 @@ fn email_input() -> Selector {
 }
 
 #[test]
+fn from_ui_bridge_drives_the_same_tree() {
+    // P1.8: the stateful bridge — keep the app struct and its extracted
+    // `ui(ctx)` method, no `eframe` dependency. The resulting adapter emits
+    // the same AccessKit tree and drives the same actions.
+    let adapter = EguiAdapter::from_ui(
+        CounterApp {
+            clicks: 0,
+            email: String::new(),
+            greeting: "Ada".into(),
+        },
+        CounterApp::ui,
+    );
+    let mut session = Session::new(adapter);
+    session.settle(Instant::now() + Duration::from_secs(2));
+    session.click(&save()).expect("click Save through from_ui");
+    session
+        .fill(&email_input(), "ada@example.dev")
+        .expect("fill email through from_ui");
+    session.tree().resolve(&save()).expect("save resolves");
+}
+
+#[test]
 fn accesskit_tree_is_generated_with_bounds() {
     let (session, _) = counter_session();
     let tree = session.tree();
@@ -538,4 +560,49 @@ fn is_valid_video(path: &std::path::Path) {
         assert_eq!(manifest["schema"], "gwvideo/v1");
         assert!(manifest["frames"].as_u64().expect("frames") >= 2);
     }
+}
+
+/// P2: state seams work on egui (the flagship gap). A seam attached via
+/// `with_state` runs against the app state and the state survives the call
+/// (put back after), the same contract the mock sets.
+#[test]
+fn run_in_executes_a_seam_against_attached_state() {
+    use guiwright_driver::seams::SeamTask;
+
+    #[derive(Default)]
+    struct AppState {
+        count: u32,
+    }
+
+    let adapter = EguiAdapter::new(|_ctx| {}).with_state(AppState::default());
+    let mut adapter = adapter;
+
+    let task: SeamTask = Box::new(|state| {
+        let state = state.downcast_mut::<AppState>().expect("AppState");
+        state.count += 5;
+        Ok(format!("count={}", state.count))
+    });
+    let detail = adapter.run_in(task).expect("seam executed");
+    assert_eq!(detail, "count=5");
+
+    // The state is put back: a second seam sees the first one's write.
+    let task: SeamTask = Box::new(|state| {
+        let state = state.downcast_mut::<AppState>().expect("AppState");
+        Ok(format!("count={}", state.count))
+    });
+    assert_eq!(adapter.run_in(task).expect("second seam"), "count=5");
+}
+
+/// P2: without attached state, a seam is the honest capability-matrix "no".
+#[test]
+fn run_in_without_state_is_unsupported() {
+    use guiwright_driver::seams::SeamTask;
+
+    let mut adapter = EguiAdapter::new(|_ctx| {});
+    let task: SeamTask = Box::new(|_state| Ok(String::new()));
+    let err = adapter.run_in(task).expect_err("no state attached");
+    assert!(
+        matches!(err, guiwright_driver::adapter::AdapterError::Unsupported(_)),
+        "expected Unsupported, got {err:?}"
+    );
 }
