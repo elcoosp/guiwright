@@ -1,5 +1,5 @@
 //! The Level-2 tree state machine: [`WidgetReport`]s in, a synthesized
-//! AccessKit-shaped [`LogicalTreeDiff`](guiwright_driver::adapter::LogicalTreeDiff)
+//! AccessKit-shaped [`LogicalTreeDiff`]
 //! out.
 //!
 //! Identity model (§6.1 "Level-2 framework identities are normalized into
