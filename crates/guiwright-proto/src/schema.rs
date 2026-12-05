@@ -1331,6 +1331,15 @@ pub enum SelectorV1 {
         source: Box<SelectorV1>,
         pattern: String,
     },
+    /// Union combinator (P1.4 — Playwright `locator.or(...)`): matches
+    /// that satisfy any inner selector. Append-only (§7): the variant
+    /// rides at the end of the table, so every pre-`or` encoding stays
+    /// byte-pinned and an old client answers an unknown variant with a
+    /// clean decode error.
+    Or(Vec<SelectorV1>),
+    /// Intersection combinator (P1.4 — Playwright `locator.and(...)`):
+    /// matches that satisfy every inner selector. Append-only (§7).
+    And(Vec<SelectorV1>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -1347,7 +1356,7 @@ pub enum NthV1 {
     Index(usize),
 }
 
-/// Wire form of [`guiwright_driver::SemAction`] (§8.4).
+/// Wire form of `guiwright_driver::SemAction` (§8.4).
 ///
 /// Append-only (§7): the m89 `SelectOption` variant rides at the end of
 /// the table, so every encoding the pre-m89 clients pinned is unchanged
@@ -1385,7 +1394,7 @@ pub enum SemActionV1 {
     ScrollIntoView,
 }
 
-/// Wire form of [`guiwright_driver::InputEvent`] (§9).
+/// Wire form of `guiwright_driver::InputEvent` (§9).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum InputEventV1 {
     PointerDown {
