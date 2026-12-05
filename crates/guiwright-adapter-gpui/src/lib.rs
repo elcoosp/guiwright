@@ -46,7 +46,9 @@ pub mod input;
 pub mod overlay;
 pub mod run_in;
 
+// Re-export the AccessKit vocabulary this adapter's tree speaks in (P1.2).
 pub use a11y::{A11yHybrid, ActivationPolicy};
+pub use accesskit;
 pub use contract::{GpuiAdapterContract, GpuiCaps};
 pub use frames::{FrameDigest, strided_xxh3};
 pub use input::{GpuiButton, GpuiInputStep, KeyStroke, Modifier, parse_keystrokes, translate};
