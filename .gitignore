@@ -2,6 +2,9 @@
 target/
 bench-results/
 *.pprof
+# TypeScript client build output (P4: `npm run build` emits dist/ for publish).
+clients/typescript/dist/
+clients/typescript/node_modules/
 
 # Editor / OS noise
 .idea/
