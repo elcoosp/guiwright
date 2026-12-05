@@ -6,9 +6,9 @@
 //!   (UDS, TCP or WebSocket) and drives it with Playwright-shaped commands —
 //!   locators, actions, the virtual clock, state seams, codegen and video
 //!   (§13 "a REPL attaches to a live session for ad-hoc locators/eval").
-//! * [`show_trace`] — `guiwright show-trace`: renders a `gwtrace/v1` zip
+//! * [`show_trace()`] — `guiwright show-trace`: renders a `gwtrace/v1` zip
 //!   into the viewer's self-contained `trace.html` (§12 deep links).
-//! * [`live_html`] — `guiwright live-html`: attaches the M18 live feed to
+//! * [`live_html()`] — `guiwright live-html`: attaches the M18 live feed to
 //!   a running session over any door and emits the scrubber HTML
 //!   mid-session, stamped `gwtrace/v1 (live)` (§12 live mode, m87).
 //! * [`bless`] — `guiwright bless`: promotes `.new.png` screenshot
