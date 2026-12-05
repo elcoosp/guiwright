@@ -59,6 +59,8 @@ fn walk_tree(
 }
 
 /// Windowless masonry adapter (§4.2 "Embed (headless)").
+// Re-export the AccessKit vocabulary this adapter's tree speaks in (P1.2).
+pub use accesskit;
 pub struct MasonryAdapter<W: Widget> {
     harness: TestHarness<W>,
     meta: AdapterMeta,
