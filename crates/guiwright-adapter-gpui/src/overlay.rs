@@ -2,7 +2,7 @@
 //!
 //! The real gpui surface the §13 overlay routes through is the
 //! test-support painted-quad scene: `Window::paint_quad(quad)` records
-//! a [`Quad`](gpui) into the window's paint list and
+//! a `Quad` into the window's paint list and
 //! `Window::painted_quads()` reads it back (the same scene digest the
 //! glue's frame hashes ride, §15.5). The `test-support` feature lives
 //! only on zed's git source and its platform stack needs system
