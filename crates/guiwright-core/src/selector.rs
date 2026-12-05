@@ -276,6 +276,14 @@ pub enum Selector {
         source: Box<Selector>,
         has: Box<Selector>,
     },
+    /// Union (Playwright `locator.or(...)`): matches that satisfy **any**
+    /// inner selector, document order kept, strict mode applied to the
+    /// combined set.
+    Or(Vec<Selector>),
+    /// Intersection (Playwright `locator.and(...)`): matches that satisfy
+    /// **every** inner selector, document order kept, strict mode applied
+    /// to the combined set.
+    And(Vec<Selector>),
 }
 
 impl Selector {
@@ -394,6 +402,30 @@ impl Selector {
         outer.then_descendant(self)
     }
 
+    /// `locator.or(other)` sugar (P1.4): the union combinator — flatten
+    /// both sides into one [`Selector::Or`] set (an existing `Or` absorbs
+    /// the new arm, so `.or(a).or(b)` is one flat union).
+    pub fn or(self, other: Selector) -> Selector {
+        let mut arms = match self {
+            Selector::Or(arms) => arms,
+            single => vec![single],
+        };
+        arms.push(other);
+        Selector::Or(arms)
+    }
+
+    /// `locator.and(other)` sugar (P1.4): the intersection combinator —
+    /// flatten both sides into one [`Selector::And`] set (an existing
+    /// `And` absorbs the new arm).
+    pub fn and(self, other: Selector) -> Selector {
+        let mut arms = match self {
+            Selector::And(arms) => arms,
+            single => vec![single],
+        };
+        arms.push(other);
+        Selector::And(arms)
+    }
+
     /// Stable, pretty rendering used in errors and traces.
     pub fn render(&self) -> String {
         match self {
@@ -438,6 +470,16 @@ impl Selector {
                 let _ = write!(s, ".filter(has={})", has.render());
                 s
             }
+            Selector::Or(arms) => arms
+                .iter()
+                .map(Selector::render)
+                .collect::<Vec<_>>()
+                .join(" || "),
+            Selector::And(arms) => arms
+                .iter()
+                .map(Selector::render)
+                .collect::<Vec<_>>()
+                .join(" && "),
         }
     }
 }
