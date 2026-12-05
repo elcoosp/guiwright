@@ -71,6 +71,9 @@ pub enum Command {
         timeout_ms: Option<u64>,
         /// `--shard k/n` — interleaved deterministic split (§11).
         shard: Option<(u32, u32)>,
+        /// `--repeat-each N` — run every scenario N times; a mix of
+        /// pass/fail is reported flaky (P2 flake tooling).
+        repeat_each: u32,
         /// Print the discovered scenarios and exit (shard-aware).
         list: bool,
         /// Per-scenario progress lines suppressed.
@@ -144,6 +147,8 @@ COMMANDS:
         [--timeout <ms>]  Step deadline override for the whole run.
         [--shard k/n]     Deterministic interleaved split (§11, one app
                           per shard).
+        [--repeat-each N] Run every scenario N times; a pass/fail mix is
+                          reported flaky (P2 flake tooling).
         [--list]          Print the discovered scenarios and exit.
         [--report <kind>] list | json | junit | html (repeatable; files
                           written under --out).
@@ -496,6 +501,7 @@ fn parse_test_args(rest: &[String]) -> Result<Command, CliError> {
         let mut retries: Option<u32> = None;
         let mut timeout_ms: Option<u64> = None;
         let mut shard = None;
+        let mut repeat_each = 1u32;
         let mut list = false;
         let mut quiet = false;
         let mut reports = Vec::new();
@@ -515,12 +521,7 @@ fn parse_test_args(rest: &[String]) -> Result<Command, CliError> {
                     rest = &rest[consumed..];
                 }
                 "--workers" => {
-                    let value: usize =
-                        parse_numeric_flag(rest, "--workers needs a count", "a worker count")?;
-                    if value == 0 {
-                        return Err(CliError::BadValue("--workers must be at least 1".into()));
-                    }
-                    workers = Some(value);
+                    workers = Some(parse_workers(rest)?);
                     rest = &rest[2..];
                 }
                 "--retries" => {
@@ -542,6 +543,10 @@ fn parse_test_args(rest: &[String]) -> Result<Command, CliError> {
                 "--shard" => {
                     let value = flag_value(rest, "--shard needs k/n")?;
                     shard = Some(parse_shard(value)?);
+                    rest = &rest[2..];
+                }
+                "--repeat-each" => {
+                    repeat_each = parse_repeat_each(rest)?;
                     rest = &rest[2..];
                 }
                 "--list" => {
@@ -578,6 +583,7 @@ fn parse_test_args(rest: &[String]) -> Result<Command, CliError> {
             retries,
             timeout_ms,
             shard,
+            repeat_each,
             list,
             quiet,
             reports,
@@ -597,6 +603,26 @@ fn parse_report_flag(rest: &[String]) -> Result<ReportKind, CliError> {
             "`{value}` is not a report kind — list | json | junit | html"
         ))
     })
+}
+
+/// `--repeat-each N`: a positive repeat count (P2 flake tooling).
+fn parse_repeat_each(rest: &[String]) -> Result<u32, CliError> {
+    let value: u32 = parse_numeric_flag(rest, "--repeat-each needs a count", "a repeat count")?;
+    if value == 0 {
+        return Err(CliError::BadValue(
+            "--repeat-each must be at least 1".into(),
+        ));
+    }
+    Ok(value)
+}
+
+/// `--workers N`: a positive worker count.
+fn parse_workers(rest: &[String]) -> Result<usize, CliError> {
+    let value: usize = parse_numeric_flag(rest, "--workers needs a count", "a worker count")?;
+    if value == 0 {
+        return Err(CliError::BadValue("--workers must be at least 1".into()));
+    }
+    Ok(value)
 }
 
 /// `--shard k/n`: 1-indexed shard `k` of `n`.
@@ -794,6 +820,8 @@ mod tests {
             "1500",
             "--shard",
             "2/3",
+            "--repeat-each",
+            "3",
             "--list",
             "--quiet",
             "--report",
@@ -813,6 +841,7 @@ mod tests {
                 retries: Some(2),
                 timeout_ms: Some(1500),
                 shard: Some((2, 3)),
+                repeat_each: 3,
                 list: true,
                 quiet: true,
                 reports: vec![ReportKind::Junit, ReportKind::Html],
@@ -834,6 +863,7 @@ mod tests {
                 retries: None,
                 timeout_ms: None,
                 shard: None,
+                repeat_each: 1,
                 list: false,
                 quiet: false,
                 reports: Vec::new(),
