@@ -6,7 +6,8 @@
   </p>
   <p>
     <a href="https://github.com/elcoosp/guiwright/actions"><img src="https://img.shields.io/github/actions/workflow/status/elcoosp/guiwright/ci.yml?style=flat-square&label=build" alt="Build status"/></a>
-    <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/version-1.0.0-blue?style=flat-square" alt="Version 1.0.0"/></a>
+    <a href="https://crates.io/crates/guiwright-kit"><img src="https://img.shields.io/crates/v/guiwright-kit?style=flat-square" alt="crates.io"/></a>
+    <a href="https://docs.rs/guiwright-kit"><img src="https://img.shields.io/docsrs/guiwright-kit?style=flat-square" alt="docs.rs"/></a>
     <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/MSRV-1.85-blue?style=flat-square" alt="MSRV 1.85"/></a>
     <a href="https://github.com/elcoosp/guiwright/blob/main/LICENSE"><img src="https://img.shields.io/github/license/elcoosp/guiwright?style=flat-square" alt="License"/></a>
     <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey?style=flat-square" alt="Platforms"/></a>
@@ -30,29 +31,29 @@ Add the kit as a dev-dependency:
 
 ```toml
 [dev-dependencies]
-guiwright-kit = { git = "https://github.com/elcoosp/guiwright" }
-accesskit = "0.25"
+guiwright-kit = "1"
 ```
+
+> Pre-publish (or to track `main`): `guiwright-kit = { git = "https://github.com/elcoosp/guiwright" }`.
 
 Write a test against the built-in fixture (a "Save" button, a "Welcome, Ada" label, and an "Email" input):
 
 ```rust
-use accesskit::Role;
+use guiwright_kit::accesskit::Role;
 use guiwright_kit::{App, expect};
 
 #[guiwright_kit::test]
-fn login_flow(app: &mut App) -> Result<(), String> {
-    app.get_by_role(Role::Button, "Save")
-        .click()
-        .map_err(|e| e.to_string())?;
+fn login_flow(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
+    app.get_by_role(Role::Button, "Save").click()?;
 
-    expect(app.get_by_text("Welcome, Ada"))
-        .to_be_visible()
-        .map_err(|e| e.to_string())?;
+    expect(app.get_by_text("Welcome, Ada")).to_be_visible()?;
 
     Ok(())
 }
 ```
+
+`accesskit` is re-exported from the kit (`guiwright_kit::accesskit`), so there is one
+`Role` type across the whole test — no separate `accesskit` dependency to keep in sync.
 
 Run it:
 
@@ -92,16 +93,24 @@ flowchart LR
 
 ### Embedded tests
 
-The quickstart above is the smallest useful case. For a real app, launch your adapter and drive it with the same API:
+The quickstart above is the smallest useful case. For a real app, hand the macro a
+launcher expression and drive it with the same API — the macro keeps the per-test
+artifacts, trace-on-failure deep link and outcome reporting:
 
 ```rust
-use guiwright_kit::App;
+use guiwright_kit::accesskit::Role;
+use guiwright_kit::{App, expect};
 use guiwright_adapter_egui::EguiAdapter;
 
-let mut app = App::launch("my_app", EguiAdapter::new(/* your egui UI */));
-app.get_by_role(Role::Button, "Save").click()?;
-expect(app.get_by_text("Saved")).to_be_visible()?;
+#[guiwright_kit::test(app = App::launch("my_app", EguiAdapter::new(my_ui)))]
+fn save_flow(app: &mut App<EguiAdapter>) -> Result<(), Box<dyn std::error::Error>> {
+    app.get_by_role(Role::Button, "Save").click()?;
+    expect(app.get_by_text("Saved")).to_be_visible()?;
+    Ok(())
+}
 ```
+
+Locators chain like Playwright's — `app.get_by_role(Role::Dialog, "Settings").get_by_role(Role::Button, "Save")` — with `.filter(...)`, `.or(...)`, `.and(...)`, `.first()`, `.nth(n)` and `.locator(child)` for narrowing.
 
 ### Remote sessions and the CLI
 
@@ -138,7 +147,13 @@ app.screenshot("main", BlessMode::Off)?;     // later runs: matched or mismatch
 
 A mismatch writes `.new.png` and `.diff.png`; `GUIWRIGHT_BLESS=1` (or `guiwright bless <dir>`) promotes them. Set `GW_TRACE=1` to record a `gwtrace/v1` zip per test; `guiwright show-trace <archive>` renders the scrubber.
 
-For more, see [`examples/`](examples/) and the [architecture guide](docs/architecture.md).
+For more, see the curated end-to-end example ([`crates/guiwright-adapter-egui/tests/todo_e2e.rs`](crates/guiwright-adapter-egui/tests/todo_e2e.rs) — a tiny todo app with the `#[test(app = ...)]` launcher, chained locators and `expect`), the [downstream glue](examples/downstream-glue), and the [architecture guide](docs/architecture.md).
+
+Scaffold a new project with the template:
+
+```bash
+cargo generate elcoosp/guiwright
+```
 
 ## Status
 
