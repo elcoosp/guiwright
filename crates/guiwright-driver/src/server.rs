@@ -102,6 +102,13 @@ pub struct ServerOptions {
     /// When `None`, the `GUIWRIGHT_FRAME_RING` env var names the path
     /// instead (the remote-mode default, like `GUIWRIGHT_VIDEO_DIR`).
     pub frame_ring: Option<PathBuf>,
+    /// Remote-mode security (§P4): opt in to binding a **non-loopback**
+    /// TCP/WebSocket address. The remote door injects input and reads the
+    /// accessibility tree, so a public bind is refused by default
+    /// ([`CoreError::PublicBind`]) — set this to expose the door
+    /// deliberately. A shared-host deployment should additionally front the
+    /// door with a handshake token (roadmap) and a 0700 socket directory.
+    pub allow_public_bind: bool,
 }
 
 impl std::fmt::Debug for ServerOptions {
@@ -111,6 +118,7 @@ impl std::fmt::Debug for ServerOptions {
             .field("log_tail", &self.log_tail)
             .field("log_tap", &self.log_tap.is_some())
             .field("frame_ring", &self.frame_ring)
+            .field("allow_public_bind", &self.allow_public_bind)
             .finish()
     }
 }
@@ -228,6 +236,26 @@ pub enum Endpoint {
     /// [`GwpServerHandle::spawn_transport_with`], which exposes no socket
     /// address for the handle to know.
     InProcess,
+}
+
+/// Remote-mode security (§P4): refuse a non-loopback TCP/WebSocket bind
+/// unless the caller opted in via [`ServerOptions::allow_public_bind`]. The
+/// door injects input and reads the accessibility tree, so a public bind is
+/// opt-in only. Loopback (and unspecified `0.0.0.0`/`::`, which a firewall
+/// or container network is expected to gate) is always allowed.
+fn ensure_bind_allowed(addr: std::net::SocketAddr, allow_public: bool) -> Result<(), GwpError> {
+    let ip = addr.ip();
+    let is_loopback = ip.is_loopback();
+    let is_unspecified = ip.is_unspecified();
+    if !is_loopback && !is_unspecified && !allow_public {
+        return Err(GwpError::Protocol(
+            CoreError::PublicBind {
+                addr: addr.to_string(),
+            }
+            .to_string(),
+        ));
+    }
+    Ok(())
 }
 
 /// Handle keeping the server + session thread alive.
@@ -384,7 +412,7 @@ impl GwpServerHandle {
         )
     }
 
-    /// Like [`spawn_tcp`], with the full [`ServerOptions`] knobs.
+    /// Like `spawn_tcp`, with the full [`ServerOptions`] knobs.
     pub fn spawn_tcp_with<A, F>(
         addr: std::net::SocketAddr,
         make_adapter: F,
@@ -394,6 +422,7 @@ impl GwpServerHandle {
         A: FrameworkAdapter,
         F: FnOnce() -> A + Send + 'static,
     {
+        ensure_bind_allowed(addr, options.allow_public_bind)?;
         let listener = std::net::TcpListener::bind(addr)?;
         listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
@@ -426,7 +455,7 @@ impl GwpServerHandle {
         )
     }
 
-    /// Like [`spawn_ws`], with the full [`ServerOptions`] knobs.
+    /// Like `spawn_ws`, with the full [`ServerOptions`] knobs.
     pub fn spawn_ws_with<A, F>(
         addr: std::net::SocketAddr,
         make_adapter: F,
@@ -436,6 +465,7 @@ impl GwpServerHandle {
         A: FrameworkAdapter,
         F: FnOnce() -> A + Send + 'static,
     {
+        ensure_bind_allowed(addr, options.allow_public_bind)?;
         let listener = std::net::TcpListener::bind(addr)?;
         listener.set_nonblocking(true)?;
         let bound = listener.local_addr()?;
@@ -471,7 +501,7 @@ impl GwpServerHandle {
         )
     }
 
-    /// Like [`spawn_inprocess`], with the full [`ServerOptions`] knobs.
+    /// Like `spawn_inprocess`, with the full [`ServerOptions`] knobs.
     pub fn spawn_inprocess_with<A, F>(
         make_adapter: F,
         options: ServerOptions,
@@ -1989,6 +2019,37 @@ mod tests {
             .await
             .unwrap();
         rx.await.unwrap()
+    }
+
+    /// §P4 remote security: a non-loopback TCP bind is refused unless the
+    /// caller opts in. The guard runs before any socket is opened, so a
+    /// TEST-NET address (never routable) exercises the rejection without
+    /// touching the network.
+    #[tokio::test]
+    async fn tcp_bind_refuses_public_address_without_opt_in() {
+        let public: std::net::SocketAddr = "192.0.2.1:0".parse().unwrap();
+        let err = match GwpServerHandle::spawn_tcp_with::<MockAdapter, _>(
+            public,
+            MockAdapter::bare,
+            ServerOptions::default(),
+        ) {
+            Ok(_) => panic!("a non-loopback bind must be refused without opt-in"),
+            Err(e) => e,
+        };
+        assert!(
+            matches!(err, GwpError::Protocol(ref m) if m.contains("non-loopback")),
+            "expected a public-bind refusal, got {err:?}"
+        );
+
+        // Loopback is always allowed (ephemeral port, no real traffic).
+        let loopback: std::net::SocketAddr = "127.0.0.1:0".parse().unwrap();
+        let handle = GwpServerHandle::spawn_tcp_with::<MockAdapter, _>(
+            loopback,
+            MockAdapter::bare,
+            ServerOptions::default(),
+        )
+        .expect("loopback bind is allowed");
+        handle.shutdown();
     }
 
     #[tokio::test]
