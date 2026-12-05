@@ -472,6 +472,10 @@ pub struct Session<A: FrameworkAdapter> {
     overlay_active: bool,
     /// The node the hover outline aims at (`Inspect::Highlight`), if any.
     highlight: Option<NodeKey>,
+    /// Default action timeout (P1.6): the `[timeouts] action` config value,
+    /// applied to actions that do not carry an explicit [`ActionOpts`].
+    /// Defaults to [`DEFAULT_TIMEOUT`]; the kit sets it from `Guiwright.toml`.
+    action_timeout: Duration,
 }
 
 impl<A: FrameworkAdapter> Session<A> {
@@ -492,6 +496,7 @@ impl<A: FrameworkAdapter> Session<A> {
             trace_log_guard: None,
             log_tap: None,
             frame_ring: None,
+            action_timeout: DEFAULT_TIMEOUT,
             codegen: None,
             overlay_active: false,
             highlight: None,
@@ -500,6 +505,17 @@ impl<A: FrameworkAdapter> Session<A> {
 
     pub fn tree(&self) -> &TreeService {
         &self.tree
+    }
+
+    /// Set the default action timeout (P1.6 — the `[timeouts] action` config
+    /// value). Actions without an explicit [`ActionOpts`] use it.
+    pub fn set_action_timeout(&mut self, timeout: Duration) {
+        self.action_timeout = timeout;
+    }
+
+    /// The default action timeout (P1.6).
+    pub fn action_timeout(&self) -> Duration {
+        self.action_timeout
     }
 
     /// Adopt the session thread's log tap (the M14 producer end) — the
@@ -2171,23 +2187,35 @@ impl<A: FrameworkAdapter> Session<A> {
 
     /// `locator.click()`.
     pub fn click(&mut self, selector: &Selector) -> Result<ActionOutcome, CoreError> {
-        self.perform_action(selector, SemAction::Click, &ActionOpts::default())
+        let opts = ActionOpts {
+            timeout: self.action_timeout,
+            ..Default::default()
+        };
+        self.perform_action(selector, SemAction::Click, &opts)
     }
 
     /// `locator.fill(text)`.
     pub fn fill(&mut self, selector: &Selector, text: &str) -> Result<ActionOutcome, CoreError> {
+        let opts = ActionOpts {
+            timeout: self.action_timeout,
+            ..Default::default()
+        };
         self.perform_action(
             selector,
             SemAction::SetValue {
                 text: text.to_string(),
             },
-            &ActionOpts::default(),
+            &opts,
         )
     }
 
     /// `locator.hover()`.
     pub fn hover(&mut self, selector: &Selector) -> Result<ActionOutcome, CoreError> {
-        self.perform_action(selector, SemAction::Hover, &ActionOpts::default())
+        let opts = ActionOpts {
+            timeout: self.action_timeout,
+            ..Default::default()
+        };
+        self.perform_action(selector, SemAction::Hover, &opts)
     }
 
     /// `app.clock().fast_forward(dt)` (§14) — through the clock service:
