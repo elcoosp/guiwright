@@ -36,7 +36,7 @@ pub async fn serve<H: Handler>(listener: TcpListener, mut make_handler: impl FnM
 
 /// Client half of a TCP session (`127.0.0.1:port` or any `host:port`).
 /// The conversation (handshake, requests, event buffering) is the shared
-/// [`crate::conn::ClientCore`]; this type only owns the socket.
+/// `crate::conn::ClientCore`; this type only owns the socket.
 #[derive(Debug)]
 pub struct Client {
     core: ClientCore<TcpStream>,
