@@ -744,7 +744,7 @@ pub async fn accept(mut stream: TcpStream) -> Result<WsStream, GwpError> {
 /// Client half of a WebSocket session (architecture §7's viewer door —
 /// the Rust peer the TypeScript `connectWs` (M3) has been waiting for).
 /// The conversation (handshake, requests, event buffering) is the shared
-/// [`crate::conn::ClientCore`]; this type owns the upgrade and the
+/// `crate::conn::ClientCore`; this type owns the upgrade and the
 /// frame codec.
 #[derive(Debug)]
 pub struct WsClient {
