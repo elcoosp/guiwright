@@ -1,17 +1,17 @@
 //! The log tail (§7 server-push events, the log-tail milestone): the
 //! per-session `tracing` tap that turns the session thread's records into
-//! [`EventV1::Log`] frames.
+//! `EventV1::Log` frames.
 //!
 //! The m12 remaining-gaps note named the shape verbatim — *"a per-session
 //! `tracing` tap → `EventV1::Log`"* — and the wire half has been pinned
-//! since the first schema: [`EventKindV1::Log`] mirrors
+//! since the first schema: `EventKindV1::Log` mirrors
 //! [`EventV1::Log { record }`], one `logs.ndjson`-shape JSON line per
 //! record (the §12 `logs.ndjson` vocabulary: `ts_ns`, `level`, `target`,
 //! `pid`, `message`, plus the event's structured fields). This module is
 //! the driver half:
 //!
 //! * [`LogTap`] — the lossy producer end (cloneable, `Send + Sync`). The
-//!   [`LogTapLayer`] feeds it from `tracing`; an app that wants its own
+//!   `LogTapLayer` feeds it from `tracing`; an app that wants its own
 //!   records on the same stream can hold a clone and [`LogTap::send`]
 //!   pre-formatted lines.
 //! * [`LogTail`] — the consumer end, owned by the session thread (the
@@ -65,7 +65,7 @@ impl std::fmt::Debug for LogTail {
 ///
 /// The server creates its tap internally when
 /// [`crate::server::ServerOptions::log_tail`] is set (the
-/// [`LogTapLayer`] feeds it from `tracing`); the public pair exists so
+/// `LogTapLayer` feeds it from `tracing`); the public pair exists so
 /// tests, benches and custom hosts can exercise the same mechanics. The
 /// app-fed form is [`LogTap::new`] + the
 /// [`crate::server::ServerOptions::log_tap`] knob: the app keeps the tap
@@ -74,7 +74,7 @@ impl std::fmt::Debug for LogTail {
 pub struct LogTap {
     /// The shared producer end: one channel sender + the drop counter
     /// behind an `Arc`, so a tap, its clones and the session's
-    /// [`LogTapLayer`] all feed the same tail and report the same drops.
+    /// `LogTapLayer` all feed the same tail and report the same drops.
     inner: Arc<TapInner>,
     /// The consumer half this tap was born with ([`LogTap::new`]); the
     /// session boot takes it once at spawn. Clones are born without one —
