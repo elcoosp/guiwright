@@ -105,6 +105,47 @@ impl<A: FrameworkAdapter> std::fmt::Debug for Locator<'_, A> {
     }
 }
 
+/// Playwright `locator.filter({...})` options (P1.3): the selector-valued
+/// positive/negative filters and the fuzzy text filter, as one struct so the
+/// strict-mode error's `.filter()` advice names a real method. All fields are
+/// optional; an empty `FilterOptions` is a no-op (the locator passes through
+/// unchanged). The chainable `with_*` builders read like the Playwright
+/// object literal:
+///
+/// ```ignore
+/// app.get_by_role(Role::Button, "Save")
+///    .filter(FilterOptions::default().with_has_text("draft"));
+/// ```
+#[derive(Clone, Debug, Default)]
+pub struct FilterOptions {
+    /// Keep matches whose subtree (the node included) contains `has`.
+    pub has: Option<Selector>,
+    /// Keep matches whose subtree (the node included) contains no `has_not`.
+    pub has_not: Option<Selector>,
+    /// Keep matches whose subtree contains `has_text` (fuzzy by default).
+    pub has_text: Option<TextMatch>,
+}
+
+impl FilterOptions {
+    /// Set the positive selector filter (Playwright `filter({ has })`).
+    pub fn with_has(mut self, has: Selector) -> Self {
+        self.has = Some(has);
+        self
+    }
+
+    /// Set the negative selector filter (Playwright `filter({ hasNot })`).
+    pub fn with_has_not(mut self, has_not: Selector) -> Self {
+        self.has_not = Some(has_not);
+        self
+    }
+
+    /// Set the fuzzy text filter (Playwright `filter({ hasText })`).
+    pub fn with_has_text(mut self, has_text: impl Into<TextMatch>) -> Self {
+        self.has_text = Some(has_text.into());
+        self
+    }
+}
+
 impl<A: FrameworkAdapter> Locator<'_, A> {
     /// `locator.first()` (§8.1 filters).
     pub fn first(mut self) -> Self {
@@ -176,6 +217,27 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         self
     }
 
+    /// `locator.filter({ has, hasNot, hasText })` (P1.3): the
+    /// Playwright-shaped filter object as one call — the method the
+    /// strict-mode ambiguity error tells you to reach for. Each present
+    /// field composes exactly like its standalone narrowing
+    /// ([`Self::has`]/[`Self::has_not`]/[`Self::has_text`]): the fields
+    /// nest by value, the resolver walks them, the window pin scopes the
+    /// whole composition, and an act-time resolve runs the same
+    /// strict-mode gate. An empty [`FilterOptions`] is a no-op.
+    pub fn filter(mut self, options: FilterOptions) -> Self {
+        if let Some(text) = options.has_text {
+            self.selector = self.selector.has_text(text);
+        }
+        if let Some(inner) = options.has_not {
+            self.selector = self.selector.has_not(inner);
+        }
+        if let Some(inner) = options.has {
+            self.selector = self.selector.has(inner);
+        }
+        self
+    }
+
     /// `locator.locator(child)` (§16 locators row — the m34 filter
     /// surface): the Playwright chained-descendant shape — resolve the
     /// locator's own set first, then narrow to `child` nodes inside each
@@ -195,6 +257,56 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
     /// naming the miss.
     pub fn locator(mut self, child: &Selector) -> Self {
         self.selector = self.selector.then_descendant(child.clone());
+        self
+    }
+
+    /// `locator.get_by_role(role, name)` (P1.4): the Playwright chained
+    /// narrowing as a first-class locator method —
+    /// `app.get_by_role(Role::Dialog, "Settings").get_by_role(Role::Button,
+    /// "Save")` reads exactly like the Playwright chain, no
+    /// `guiwright_core::Selector` import or hand-built child selector. It is
+    /// [`Self::locator`] with the child built from the role+name pair, so it
+    /// composes identically (chains nest, filters wrap, the window pin scopes
+    /// the whole set, strict mode gates the act).
+    pub fn get_by_role(self, role: Role, name: impl Into<TextMatch>) -> Self {
+        self.locator(&Selector::role_named(role, name))
+    }
+
+    /// `locator.get_by_text(text)` (P1.4) — the chained text narrowing.
+    pub fn get_by_text(self, text: impl Into<TextMatch>) -> Self {
+        self.locator(&Selector::text(text))
+    }
+
+    /// `locator.get_by_label(text)` (P1.4) — the chained label narrowing.
+    pub fn get_by_label(self, name: impl Into<TextMatch>) -> Self {
+        self.locator(&Selector::label(name))
+    }
+
+    /// `locator.get_by_test_id(id)` (P1.4) — the chained test-id narrowing.
+    pub fn get_by_test_id(self, id: impl Into<String>) -> Self {
+        self.locator(&Selector::test_id(id))
+    }
+
+    /// `locator.get_by_value(text)` (P1.4) — the chained value narrowing.
+    pub fn get_by_value(self, value: impl Into<TextMatch>) -> Self {
+        self.locator(&Selector::value(value))
+    }
+
+    /// `locator.or(other)` (P1.4): the union combinator — matches that
+    /// satisfy **either** this locator or `other`, document order kept,
+    /// strict mode applied to the combined set. The flake-resistant
+    /// "either of two shapes" pattern (Playwright `locator.or()`).
+    pub fn or(mut self, other: Selector) -> Self {
+        self.selector = self.selector.or(other);
+        self
+    }
+
+    /// `locator.and(other)` (P1.4): the intersection combinator — matches
+    /// that satisfy **both** this locator and `other` (Playwright
+    /// `locator.and()`), document order kept, strict mode applied to the
+    /// combined set.
+    pub fn and(mut self, other: Selector) -> Self {
+        self.selector = self.selector.and(other);
         self
     }
 
@@ -220,7 +332,14 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         } = self;
         let recorded = selector.clone();
         let outcome = app.run_scoped(window.as_deref(), move |session| {
-            session.perform_action(&selector, SemAction::DoubleClick, &ActionOpts::default())
+            session.perform_action(
+                &selector,
+                SemAction::DoubleClick,
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
+            )
         })?;
         app.record_scoped_action("dblclick", &recorded, None, window.as_deref());
         Ok(outcome)
@@ -271,7 +390,10 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
                     key: key.to_string(),
                     modifiers: Vec::new(),
                 },
-                &ActionOpts::default(),
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
             )
         })?;
         app.record_scoped_action("press", &recorded, Some(key), window.as_deref());
@@ -287,7 +409,14 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         } = self;
         let recorded = selector.clone();
         let outcome = app.run_scoped(window.as_deref(), move |session| {
-            session.perform_action(&selector, SemAction::Check, &ActionOpts::default())
+            session.perform_action(
+                &selector,
+                SemAction::Check,
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
+            )
         })?;
         app.record_scoped_action("check", &recorded, None, window.as_deref());
         Ok(outcome)
@@ -302,7 +431,14 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         } = self;
         let recorded = selector.clone();
         let outcome = app.run_scoped(window.as_deref(), move |session| {
-            session.perform_action(&selector, SemAction::Uncheck, &ActionOpts::default())
+            session.perform_action(
+                &selector,
+                SemAction::Uncheck,
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
+            )
         })?;
         app.record_scoped_action("uncheck", &recorded, None, window.as_deref());
         Ok(outcome)
@@ -330,7 +466,14 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         } = self;
         let recorded = selector.clone();
         let outcome = app.run_scoped(window.as_deref(), move |session| {
-            session.perform_action(&selector, SemAction::Focus, &ActionOpts::default())
+            session.perform_action(
+                &selector,
+                SemAction::Focus,
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
+            )
         })?;
         app.record_scoped_action("focus", &recorded, None, window.as_deref());
         Ok(outcome)
@@ -345,7 +488,14 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         } = self;
         let recorded = selector.clone();
         let outcome = app.run_scoped(window.as_deref(), move |session| {
-            session.perform_action(&selector, SemAction::Blur, &ActionOpts::default())
+            session.perform_action(
+                &selector,
+                SemAction::Blur,
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
+            )
         })?;
         app.record_scoped_action("blur", &recorded, None, window.as_deref());
         Ok(outcome)
@@ -377,7 +527,10 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
                 SemAction::SelectOption {
                     option: option.to_string(),
                 },
-                &ActionOpts::default(),
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
             )
         })?;
         app.record_scoped_action("select_option", &recorded, Some(option), window.as_deref());
@@ -403,7 +556,14 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
         } = self;
         let recorded = selector.clone();
         let outcome = app.run_scoped(window.as_deref(), move |session| {
-            session.perform_action(&selector, SemAction::ScrollIntoView, &ActionOpts::default())
+            session.perform_action(
+                &selector,
+                SemAction::ScrollIntoView,
+                &ActionOpts {
+                    timeout: session.action_timeout(),
+                    ..Default::default()
+                },
+            )
         })?;
         app.record_scoped_action(
             "scroll_into_view_if_needed",
@@ -937,6 +1097,117 @@ impl<A: FrameworkAdapter> Locator<'_, A> {
     pub fn selector(&self) -> &Selector {
         &self.selector
     }
+
+    /// `locator.clear()` (P2): clear the resolved input — `fill("")`, the
+    /// Playwright `locator.clear()` shape through the same actionability
+    /// gate and auto-wait.
+    pub fn clear(self) -> Result<guiwright_driver::adapter::ActionOutcome, KitError> {
+        self.fill("")
+    }
+
+    /// `locator.pressSequentially(text)` (P2): real per-key typing (focus,
+    /// then one key event per character) versus [`Self::fill`]'s single
+    /// commit — the Playwright `pressSequentially` shape for inputs that
+    /// react to keystrokes.
+    pub fn press_sequentially(
+        self,
+        text: &str,
+    ) -> Result<guiwright_driver::adapter::ActionOutcome, KitError> {
+        let Self {
+            app,
+            selector,
+            window,
+        } = self;
+        let recorded = selector.clone();
+        let opts = ActionOpts {
+            timeout: app.session.action_timeout(),
+            ..Default::default()
+        };
+        let outcome = app.run_scoped(window.as_deref(), move |session| {
+            session.perform_action(&selector, SemAction::Focus, &opts)
+        })?;
+        app.keyboard().type_text(text)?;
+        app.record_scoped_action(
+            "press_sequentially",
+            &recorded,
+            Some(text),
+            window.as_deref(),
+        );
+        Ok(outcome)
+    }
+
+    /// `locator.boundingBox()` (P2): the resolved node's window-relative
+    /// physical bounds, or `None` when the node carries no geometry. Strict
+    /// mode applies (Playwright parity).
+    pub fn bounding_box(self) -> Result<Option<accesskit::Rect>, KitError> {
+        let Self {
+            app,
+            selector,
+            window,
+        } = self;
+        Ok(app
+            .run_scoped(window.as_deref(), move |session| session.resolve(&selector))?
+            .bounds)
+    }
+
+    /// `locator.isVisible()` (P2): the immediate, non-throwing visibility
+    /// read for conditionals — `Ok(false)` for a missing or ambiguous match
+    /// (never a strict-mode error). The waitable face is
+    /// `expect(locator).to_be_visible()`.
+    pub fn is_visible(self) -> Result<bool, KitError> {
+        let Self {
+            app,
+            selector,
+            window,
+        } = self;
+        let Some(resolved) = app.resolve_one_soft(window.as_deref(), &selector)? else {
+            return Ok(false);
+        };
+        let tree = app.session.tree();
+        Ok(matches!(
+            guiwright_core::actionability::evaluate(tree, &resolved.key, &Check::Visible),
+            guiwright_core::actionability::CheckStatus::Pass
+        ))
+    }
+
+    /// `locator.isEnabled()` (P2): the immediate, non-throwing enabled read.
+    pub fn is_enabled(self) -> Result<bool, KitError> {
+        let Self {
+            app,
+            selector,
+            window,
+        } = self;
+        let Some(resolved) = app.resolve_one_soft(window.as_deref(), &selector)? else {
+            return Ok(false);
+        };
+        let tree = app.session.tree();
+        Ok(matches!(
+            guiwright_core::actionability::evaluate(tree, &resolved.key, &Check::Enabled),
+            guiwright_core::actionability::CheckStatus::Pass
+        ))
+    }
+
+    /// `locator.isChecked()` (P2): the immediate, non-throwing checked read
+    /// — `true` only for the AccessKit `Toggled::True` state.
+    pub fn is_checked(self) -> Result<bool, KitError> {
+        let Self {
+            app,
+            selector,
+            window,
+        } = self;
+        let Some(resolved) = app.resolve_one_soft(window.as_deref(), &selector)? else {
+            return Ok(false);
+        };
+        let tree = app.session.tree();
+        Ok(matches!(
+            guiwright_core::actionability::evaluate(
+                tree,
+                &resolved.key,
+                &Check::Checked(accesskit::Toggled::True)
+            ),
+            guiwright_core::actionability::CheckStatus::Pass
+        ))
+    }
 }
 
 /// The embedded app (§6.3).
@@ -1049,7 +1320,7 @@ impl<A: FrameworkAdapter> App<A> {
         } else {
             (None, None)
         };
-        Self {
+        let mut app = Self {
             session: Session::new(adapter),
             context,
             config,
@@ -1061,7 +1332,12 @@ impl<A: FrameworkAdapter> App<A> {
             ledger_written: 0,
             codegen: None,
             codegen_pending: Vec::new(),
-        }
+        };
+        // The P1.6 `[timeouts] action` default rides the session so every
+        // action that does not carry an explicit `ActionOpts` honors it.
+        let action_timeout = app.config.timeouts.action();
+        app.session.set_action_timeout(action_timeout);
+        app
     }
 
     /// Override the baseline root (tests never write into the repo tree).
@@ -1072,6 +1348,8 @@ impl<A: FrameworkAdapter> App<A> {
 
     /// Override the config (tests pin tolerances without Guiwright.toml).
     pub fn with_config(mut self, config: GuiwrightConfig) -> Self {
+        let action_timeout = config.timeouts.action();
+        self.session.set_action_timeout(action_timeout);
         self.config = config;
         self
     }
@@ -1268,6 +1546,23 @@ impl<A: FrameworkAdapter> App<A> {
         }
     }
 
+    /// Resolve a selector to at most one node, non-strict (P2 soft reads):
+    /// `Ok(None)` for zero or 2+ matches (the boolean reads answer `false`
+    /// rather than throwing — Playwright's `isVisible`/`isEnabled` shape),
+    /// `Ok(Some)` for exactly one.
+    pub(crate) fn resolve_one_soft(
+        &mut self,
+        window: Option<&str>,
+        selector: &Selector,
+    ) -> Result<Option<Resolved>, CoreError> {
+        let all = self.run_scoped(window, |session| session.resolve_all(selector))?;
+        Ok(if all.len() == 1 {
+            all.into_iter().next()
+        } else {
+            None
+        })
+    }
+
     /// `app.wait_for_settle()` — frames drained, timers idle (§6.3).
     pub fn wait_for_settle(&mut self) {
         self.session
@@ -1382,6 +1677,15 @@ impl<A: FrameworkAdapter> App<A> {
     /// not a replayable step.
     pub fn hit_test(&mut self, x: f64, y: f64) -> Result<Option<Resolved>, KitError> {
         Ok(self.session.hit_test(x, y)?)
+    }
+
+    /// The accessibility audit (P3): an axe-core-style rule pass over the
+    /// current AccessKit tree — interactive nodes must be named, focusable
+    /// nodes must be named, and interactive hit targets must meet the
+    /// minimum size. Returns the full [`guiwright_core::AuditReport`]; the
+    /// retry-until-timeout form is `expect_app(app).to_be_accessible()`.
+    pub fn audit(&mut self) -> guiwright_core::AuditReport {
+        guiwright_core::audit::audit(self.session.tree())
     }
 
     /// The window screenshot assertion (§10): render on demand, diff
@@ -1992,6 +2296,68 @@ fn crop_element(
     Ok(((x0, y0, x1, y1), element))
 }
 
+/// `expect_app(app).to_be_accessible()` (P3): the app-level accessibility
+/// assertion. Retry-until-timeout like every `expect` — the audit re-runs
+/// on each presented frame until the tree is clean or the assert timeout
+/// expires, then fails with the axe-core-style report naming each node and
+/// rule. The app-level sibling of `expect(locator)`.
+pub fn expect_app<A: FrameworkAdapter>(app: &mut App<A>) -> AppPending<'_, A> {
+    let timeout = app.config.timeouts.assert();
+    AppPending {
+        app,
+        timeout,
+        min_target_px: guiwright_core::AuditConfig::default().min_target_px,
+    }
+}
+
+/// The pending app-level assertion (P3). Consuming builder by design.
+pub struct AppPending<'a, A: FrameworkAdapter> {
+    app: &'a mut App<A>,
+    timeout: std::time::Duration,
+    min_target_px: f64,
+}
+
+impl<A: FrameworkAdapter> std::fmt::Debug for AppPending<'_, A> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AppPending")
+            .field("timeout", &self.timeout)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<A: FrameworkAdapter> AppPending<'_, A> {
+    /// Override the timeout for this audit (the assert default otherwise).
+    pub fn with_timeout(mut self, timeout: std::time::Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Override the minimum interactive hit-target size (px).
+    pub fn with_min_target_px(mut self, px: f64) -> Self {
+        self.min_target_px = px;
+        self
+    }
+
+    /// Assert the whole tree passes the accessibility rule set (P3).
+    pub fn to_be_accessible(self) -> Result<(), CoreError> {
+        let deadline = std::time::Instant::now() + self.timeout;
+        let config = guiwright_core::AuditConfig {
+            min_target_px: self.min_target_px,
+        };
+        let mut report = guiwright_core::audit_tree(self.app.session.tree(), config);
+        loop {
+            if report.is_clean() {
+                return Ok(());
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(CoreError::other(report.summary()));
+            }
+            self.app.session.pump();
+            report = guiwright_core::audit_tree(self.app.session.tree(), config);
+        }
+    }
+}
+
 /// `expect(app.get_by_text("Welcome, Ada")).to_be_visible()` (§16
 /// retry-until-timeout assertions). Free function, architecture shape:
 /// it consumes the locator and returns the pending assertion. A
@@ -2003,11 +2369,12 @@ pub fn expect<A: FrameworkAdapter>(locator: Locator<'_, A>) -> core_expect::Pend
         selector,
         window,
     } = locator;
+    let timeout = app.config.timeouts.assert();
     core_expect::Pending {
         app,
         selector,
         window,
-        timeout: guiwright_core::expect::DEFAULT_TIMEOUT,
+        timeout,
         negated: false,
     }
 }
@@ -2181,6 +2548,61 @@ pub(crate) mod core_expect {
             description: impl Into<TextMatch>,
         ) -> Result<(), CoreError> {
             self.builder().to_have_accessible_description(description)
+        }
+        /// `expect(locator).to_have_fact(key, value)` (P2): the generic
+        /// escape hatch over the describe/state facts — a Playwright
+        /// `toHaveAttribute`-style read without an arbitrary attribute
+        /// vocabulary (the a11y substrate carries none). The supported keys
+        /// are `role` (the AccessKit role's Debug name, exact), `name` /
+        /// `accessible-name`, `value`, `description` /
+        /// `accessible-description`, and `text` (label-or-value); each
+        /// routes to the matching waitable assertion, so the fact is
+        /// retry-until-timeout like every `to_*`. An unknown key is the
+        /// typed error naming the supported set. Composes with [`Self::not`].
+        pub fn to_have_fact(
+            mut self,
+            key: &str,
+            value: impl Into<TextMatch>,
+        ) -> Result<(), CoreError> {
+            match key {
+                // The role fact is the AccessKit role's Debug name, matched
+                // exactly — an immediate read (the role does not stream in
+                // the way text does), so it resolves once rather than
+                // waiting.
+                "role" => {
+                    let wanted = value.into().pattern.as_str().to_string();
+                    let Pending {
+                        app,
+                        selector,
+                        window,
+                        ..
+                    } = self;
+                    let resolved = app.run_scoped(window.as_deref(), |s| s.resolve(&selector))?;
+                    let actual = app
+                        .session
+                        .tree()
+                        .node(&resolved.key)
+                        .map_or_else(String::new, |n| format!("{:?}", n.role()));
+                    if actual == wanted {
+                        Ok(())
+                    } else {
+                        Err(CoreError::other(format!(
+                            "role fact: expected `{wanted}`, found `{actual}`"
+                        )))
+                    }
+                }
+                "name" | "accessible-name" => self.builder().to_have_accessible_name(value),
+                "value" => self.builder().to_have_value(value),
+                "description" | "accessible-description" => {
+                    self.builder().to_have_accessible_description(value)
+                }
+                "text" => self.builder().to_have_text(value),
+                other => Err(CoreError::other(format!(
+                    "to_have_fact: unsupported fact key `{other}` \
+                     (supported: role, name, accessible-name, value, description, \
+                     accessible-description, text)"
+                ))),
+            }
         }
         /// `expect(locator).toHaveCount(count)` (§16 assertions row, M22) —
         /// the selector-level assertion: how many nodes match, strict mode
