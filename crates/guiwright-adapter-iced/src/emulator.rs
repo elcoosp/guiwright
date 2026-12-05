@@ -544,3 +544,12 @@ pub fn embedded_adapter<P: HarnessApp>(
     });
     IcedAdapter::new(report, seam, registry)
 }
+
+/// Like [`embedded_adapter`], with the **default** stock-widget role
+/// registry (P2): `get_by_role` works out of the box; contribute an
+/// override registry and call [`embedded_adapter`] for custom kinds.
+pub fn embedded_adapter_with_defaults<P: HarnessApp>(
+    harness: EmulatorHarness<P>,
+) -> IcedAdapter<SharedHarness<P>> {
+    embedded_adapter(harness, RoleRegistry::new())
+}
