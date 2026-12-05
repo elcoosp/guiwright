@@ -39,7 +39,7 @@ export type TextProbe = string | TextMatchV1 | RegExp;
  * words: substring, case-insensitive); a full `TextMatchV1` rides
  * verbatim; the `exact` option reshapes strings only (the Rust
  * `TextMatch::exact` words — case-sensitive, whole-string). */
-function toMatchV1(match: TextProbe, exact = false): TextMatchV1 {
+function toMatchV1(match: string | TextMatchV1, exact = false): TextMatchV1 {
   if (typeof match === "string") {
     return exact
       ? { text: match, exact: true, ignore_case: false }
