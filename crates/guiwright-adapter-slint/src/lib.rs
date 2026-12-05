@@ -89,5 +89,7 @@ pub mod clock;
 pub mod ids;
 pub mod logical;
 
+// Re-export the AccessKit vocabulary this adapter's tree speaks in (P1.2).
+pub use accesskit;
 pub use ids::SlintId;
 pub use logical::{IntrospectionItem, SlintTreeBuilder, role_of_kind};
