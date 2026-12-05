@@ -1,6 +1,6 @@
 //! The session-side publisher behind the §15.6 shared-frame ring: every
 //! presented frame is offered to a [`guiwright_proto::shmring`]
-//! [`FrameRingWriter`](guiwright_proto::shmring::FrameRingWriter) so a
+//! [`FrameRingWriter`] so a
 //! same-host client reads pixels outside the door (no socket hop, no
 //! framing, no LZ4 — the §15.6 optimization beside the blob side-channel).
 //!
