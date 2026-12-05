@@ -32,7 +32,7 @@ use accesskit::Role;
 use guiwright_core::Selector;
 use guiwright_core::test_util::{Fixture, MultiWindowFixture};
 use guiwright_driver::mock::MockAdapter;
-use guiwright_kit::App;
+use guiwright_kit::{App, FilterOptions};
 
 fn fixture_app(test_name: &str) -> App<MockAdapter> {
     let mut app = App::launch(test_name, MockAdapter::with_fixture(&Fixture::buttons()));
@@ -253,4 +253,103 @@ fn the_window_pin_scopes_the_composed_set() {
         .resolve()
         .expect("the chain resolves inside the Preview subtree");
     assert_eq!(resolved.key, fx.w2_save_key(), "the scope discriminates");
+}
+
+#[test]
+fn filter_object_narrows_like_the_standalone_methods() {
+    let mut app = fixture_app("kit_filter_object");
+
+    // has_text through the filter object matches has_text standalone.
+    assert_eq!(
+        app.role_locator(Role::Group)
+            .locator(&Selector::role(Role::Button))
+            .filter(FilterOptions::default().with_has_text("Cancel"))
+            .count()
+            .unwrap(),
+        1,
+    );
+    // has_not through the filter object matches has_not standalone.
+    assert_eq!(
+        app.role_locator(Role::Group)
+            .locator(&Selector::role(Role::Button))
+            .filter(
+                FilterOptions::default()
+                    .with_has_not(Selector::role_named(Role::Button, "Confirm"))
+            )
+            .count()
+            .unwrap(),
+        3,
+    );
+    // An empty filter is a no-op: the whole chain set answers.
+    assert_eq!(
+        app.role_locator(Role::Group)
+            .locator(&Selector::role(Role::Button))
+            .filter(FilterOptions::default())
+            .count()
+            .unwrap(),
+        4,
+    );
+}
+
+#[test]
+fn get_by_role_chains_like_locator() {
+    let mut app = fixture_app("kit_filter_get_by_chain");
+
+    // group.get_by_role(Button, "Save") is group.locator(role_named(...)).
+    assert_eq!(
+        app.role_locator(Role::Group)
+            .get_by_role(Role::Button, "Save")
+            .count()
+            .unwrap(),
+        1,
+    );
+    // The chained get_by_* composes with further narrowing and acts through
+    // the same strict gate.
+    let outcome = app
+        .role_locator(Role::Group)
+        .get_by_role(Role::Button, "Cancel")
+        .click()
+        .expect("the chained get_by_role clicks");
+    assert_eq!(outcome.detail, "clicked", "{outcome:?}");
+}
+
+#[test]
+fn or_unions_and_and_intersects() {
+    let mut app = fixture_app("kit_filter_or_and");
+
+    // or: Save or Cancel — two matches, document order kept.
+    assert_eq!(
+        app.get_by_role(Role::Button, "Save")
+            .or(Selector::role_named(Role::Button, "Cancel"))
+            .count()
+            .unwrap(),
+        2,
+    );
+    // and: buttons that are also named Save — exactly Save.
+    assert_eq!(
+        app.role_locator(Role::Button)
+            .and(Selector::role_named(Role::Button, "Save"))
+            .count()
+            .unwrap(),
+        1,
+    );
+    // and with a disjoint name is the empty set (a valid read).
+    assert_eq!(
+        app.role_locator(Role::Button)
+            .and(Selector::role_named(Role::Button, "Ghost"))
+            .count()
+            .unwrap(),
+        0,
+    );
+    // or resolves a single match through the strict gate.
+    let resolved = app
+        .get_by_role(Role::Button, "Save")
+        .or(Selector::role_named(Role::Button, "Ghost"))
+        .resolve()
+        .expect("the union's single match resolves");
+    assert_eq!(
+        resolved.key,
+        app.key_of(&Selector::role_named(Role::Button, "Save"))
+            .unwrap()
+    );
 }
