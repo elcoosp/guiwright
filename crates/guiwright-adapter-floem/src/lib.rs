@@ -58,6 +58,8 @@ pub mod overlay;
 pub mod paint;
 pub mod roles;
 
+// Re-export the AccessKit vocabulary this adapter's tree speaks in (P1.2).
+pub use accesskit;
 pub use contract::FloemAdapterContract;
 pub use ids::{TestIdError, TestIdRegistry};
 pub use logical::{FloemLogicalTree, ViewReport};
