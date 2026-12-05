@@ -373,7 +373,7 @@ impl FrameRingWriter {
     ///
     /// # Errors
     /// Geometry violations and io errors (including
-    /// [`io::ErrorKind::AlreadyExists`] when `path` is taken — pick a
+    /// `io::ErrorKind::AlreadyExists` when `path` is taken — pick a
     /// fresh path, the video-recording naming pattern).
     pub fn create(path: &Path, width: u32, height: u32) -> Result<Self, RingError> {
         Self::create_with(path, width, height, RingConfig::for_dims(width, height))
