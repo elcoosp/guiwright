@@ -75,7 +75,8 @@ pub enum CoreError {
     /// (`first()/nth()/last()/filter()`) was applied.
     #[error(
         "strict mode violation: `{selector}` resolved to {} nodes; \
-         narrow it with `.first()`, `.nth(n)`, `.last()` or a `.filter()`",
+         narrow it with `.first()`, `.nth(n)`, `.last()`, `.filter(...)`, \
+         `.has(...)`, `.has_not(...)` or `.locator(...)`",
         matches.len()
     )]
     Ambiguous {
@@ -112,6 +113,13 @@ pub enum CoreError {
     /// wire maps this to `ErrorCode::UnknownNode`.
     #[error("no node {key:?} exists in the current tree")]
     UnknownNode { key: NodeKey },
+    /// Remote-mode security (§P4): a TCP/WebSocket door was asked to bind a
+    /// non-loopback address without the explicit `allow_public_bind` opt-in.
+    /// The remote door injects input and reads the accessibility tree, so a
+    /// public bind is refused by default — pass the opt-in (and a handshake
+    /// token) to expose it deliberately.
+    #[error("refusing to bind non-loopback address {addr}: set allow_public_bind to opt in")]
+    PublicBind { addr: String },
     /// Anything else, with context.
     #[error("{0}")]
     Other(String),
