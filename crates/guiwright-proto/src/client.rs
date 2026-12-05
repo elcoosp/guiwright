@@ -7,14 +7,14 @@
 //! The server-side mirror is [`crate::Handler`]: one seam per
 //! conversation half. A consumer written against [`ClientConn`] — the
 //! viewer's M18 live feed, a downstream recorder — runs over any door
-//! unchanged, exactly the way a [`Handler`] runs behind any listener.
+//! unchanged, exactly the way a `Handler` runs behind any listener.
 //!
 //! The trait covers the conversation vocabulary only: handshake,
 //! request, `next_event`, subscribe/unsubscribe, ping. `connect` stays
 //! transport-owned (a socket path, an address, a duplex handle) — the §7
 //! "the transport owns only its `connect`" rule, mirrored client-side.
 //! Domain sugar rides the trait as default methods in terms of
-//! [`Self::request`]: the `Window` targets (§16 v0.4) so a Rust consumer
+//! `Self::request`: the `Window` targets (§16 v0.4) so a Rust consumer
 //! gets the same typed surface the REPL (`window list` / `window use`)
 //! and the TypeScript client (`windowList()` / `windowUse()`) speak —
 //! every impl, shipped or downstream, inherits them for free.
@@ -284,7 +284,7 @@ pub struct TreeSnapshotSummary {
 /// The client half of a GWP conversation, transport-blind (§7, M18).
 ///
 /// The four shipped clients implement this one-for-one over the shared
-/// [`crate::conn::ClientCore`]; downstream transports that wrap a
+/// `crate::conn::ClientCore`; downstream transports that wrap a
 /// connected stream (TLS, named pipes, an in-memory mesh) implement it
 /// the same way — the conversation never changes.
 pub trait ClientConn: Send + 'static {
@@ -1572,7 +1572,7 @@ pub trait ClientConn: Send + 'static {
     /// [`Self::expect_content`] loop shape over the appended
     /// `describe_all_identity` read — one entry read, event-driven
     /// re-reads, the subscription window owned and dropped, the typed
-    /// timeout built by [`expire_expect`]. The description kind reads
+    /// timeout built by `expire_expect`. The description kind reads
     /// the widening fact; the wake/expiry helpers are the m54 loop's,
     /// shared — no second copy of the composition's edges. Tree and
     /// frame wakes both re-decide (descriptions have no `Stable`-like
@@ -1688,7 +1688,7 @@ pub trait ClientConn: Send + 'static {
     /// [`Self::expect_content`] loop shape over the m70 set-width state
     /// read — one entry read, event-driven re-reads, the subscription
     /// window owned and dropped, the typed timeout built by
-    /// [`expire_state`]. Tree and frame wakes both re-decide (the state
+    /// `expire_state`. Tree and frame wakes both re-decide (the state
     /// facts have no `Stable`-like frame discipline); `Log` records are
     /// never wakes. An empty set stays pending (waitable — nodes stream
     /// in, the m54 empty-content rule's shape).
@@ -1784,7 +1784,7 @@ pub trait ClientConn: Send + 'static {
     /// half): the [`Self::expect_state`] loop shape over the appended
     /// `DescribeAllEditable` set read — one entry read, event-driven
     /// re-reads, the subscription window owned and dropped, the typed
-    /// timeout built by [`expire_editable`]. Tree and frame wakes both
+    /// timeout built by `expire_editable`. Tree and frame wakes both
     /// re-decide (the effective fact has no `Stable`-like frame
     /// discipline); `Log` records are never wakes. An empty set stays
     /// pending (waitable — nodes stream in, the m54 empty-content
@@ -1835,7 +1835,7 @@ pub trait ClientConn: Send + 'static {
     /// The shared content-assertion composition (m54): the m42 wait's
     /// loop shape with the [`ExpectTracker`] evaluation — one entry read,
     /// event-driven re-reads, the subscription window owned and dropped,
-    /// the typed timeout built by [`expire_expect`]. Tree and frame wakes
+    /// the typed timeout built by `expire_expect`. Tree and frame wakes
     /// both re-decide (content has no `Stable`-like frame discipline);
     /// `Log` records are never wakes.
     fn expect_content(
@@ -2027,7 +2027,7 @@ pub trait ClientConn: Send + 'static {
     /// The shared count-assertion composition (m59): the m54 loop shape
     /// over the M30 resolve-all round trip — one entry read, event-driven
     /// re-reads, the subscription window owned and dropped, the typed
-    /// timeout built by [`expire_count`]. Tree and frame wakes both
+    /// timeout built by `expire_count`. Tree and frame wakes both
     /// re-decide (a count has no `Stable`-like frame discipline); `Log`
     /// records are never wakes.
     fn expect_count_with(
