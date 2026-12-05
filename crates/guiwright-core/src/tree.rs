@@ -129,12 +129,12 @@ pub struct FrameInfo {
 /// One window target (§16 v0.4 "multi-window / tabs — targets per window",
 /// M6). AccessKit models multi-window apps as **grafted subtrees**: a window
 /// node in the root tree carries a `tree_id` property naming the subtree
-/// that holds the window's content. The handle is that subtree's [`TreeId`]
+/// that holds the window's content. The handle is that subtree's `TreeId`
 /// string — the same identity [`crate::NodeKey::AccessKit`] already carries,
 /// so keys never collide across windows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WindowScope {
-    /// Stable handle: the subtree [`TreeId`] (uuid string), or `"main"` for
+    /// Stable handle: the subtree `TreeId` (uuid string), or `"main"` for
     /// a graft-free (single-window) tree.
     pub handle: String,
     /// The window node itself (the graft node in the root tree; the tree
@@ -592,6 +592,40 @@ impl TreeService {
                 candidates.retain(|r| self.subtree_matches_selector(&r.key, has));
                 Ok(candidates.into_iter().map(|r| r.key).collect())
             }
+            Selector::Or(arms) => {
+                // Union: every arm's matches, deduped, document order kept
+                // (the strict policy at the top consults the combined set).
+                let mut seen = std::collections::HashSet::new();
+                let mut out = Vec::new();
+                for arm in arms {
+                    for r in self.resolve_all(arm)? {
+                        if seen.insert(r.key) {
+                            out.push(r.key);
+                        }
+                    }
+                }
+                Ok(out)
+            }
+            Selector::And(arms) => {
+                // Intersection: the first arm's matches that every other
+                // arm also resolves to, document order from the first arm.
+                let Some((first, rest)) = arms.split_first() else {
+                    return Ok(Vec::new());
+                };
+                let base = self.resolve_all(first)?;
+                let mut out = Vec::new();
+                for r in base {
+                    let key = r.key;
+                    let in_all = rest.iter().all(|arm| {
+                        self.resolve_all(arm)
+                            .is_ok_and(|m| m.iter().any(|x| x.key == key))
+                    });
+                    if in_all {
+                        out.push(key);
+                    }
+                }
+                Ok(out)
+            }
         }
     }
 
@@ -798,7 +832,11 @@ impl TreeService {
             }
             Selector::Value(m) => entry.value.as_deref().is_some_and(|v| m.matches(v)),
             Selector::TestId(id) => self.index.test_ids.get(id) == Some(&key),
-            Selector::All(_) | Selector::Filter { .. } | Selector::Has { .. } => {
+            Selector::All(_)
+            | Selector::Filter { .. }
+            | Selector::Has { .. }
+            | Selector::Or(_)
+            | Selector::And(_) => {
                 // Composite rows are pipeline stages, not node predicates:
                 // the node-level question is membership — `key` is one of
                 // the matches the selector resolves to (the chain links'
@@ -819,7 +857,11 @@ impl TreeService {
     /// rows stay the per-node predicate walk.
     fn subtree_matches_selector(&self, key: &NodeKey, selector: &Selector) -> bool {
         match selector {
-            Selector::All(_) | Selector::Filter { .. } | Selector::Has { .. } => self
+            Selector::All(_)
+            | Selector::Filter { .. }
+            | Selector::Has { .. }
+            | Selector::Or(_)
+            | Selector::And(_) => self
                 .resolve_all(selector)
                 .is_ok_and(|matches| matches.iter().any(|m| self.subtree_contains(key, &m.key))),
             _ => {
