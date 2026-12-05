@@ -29,6 +29,7 @@
 #![forbid(unsafe_code)]
 
 pub mod actionability;
+pub mod audit;
 pub mod error;
 pub mod expect;
 pub mod key;
@@ -39,6 +40,7 @@ pub mod test_util;
 pub mod tree;
 pub mod wait;
 
+pub use audit::{AuditConfig, AuditFinding, AuditReport, audit, audit_tree};
 pub use error::CoreError;
 pub use key::{Generation, MAIN_WINDOW, NodeKey};
 pub use selector::{Nth, Selector, TextMatch, TextPattern};
