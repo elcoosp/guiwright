@@ -284,7 +284,7 @@ impl ExpectBuilder {
     }
 }
 
-/// A ready-to-run assertion. Drive it through [`Expectation::check`]
+/// A ready-to-run assertion. Drive it through `Expectation::check`
 /// (single-shot) or feed events manually via [`Expectation::waiter`].
 pub struct Expectation {
     /// Any waiter state machine (the M22 seam: the count assertion made
