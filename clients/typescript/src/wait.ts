@@ -201,6 +201,8 @@ export function renderSelector(selector: Selector): string {
       return `getByValue(${renderMatch(selector.match)})`;
     case "all":
       return selector.selectors.map(renderSelector).join(" >> ");
+    default:
+      return JSON.stringify(selector);
   }
 }
 
