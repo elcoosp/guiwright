@@ -16,9 +16,9 @@
 //!   press→sync→move→release ordering").
 //! * [`platform`] — the [`InputEvent`] → `PlatformEvent` vocabulary.
 //!
-//! The `freya` feature adds [`runner`]: the real `TestingRunner` glue —
-//! [`runner::FreyaTestingHarness`] owns a live runner and answers the
-//! [`runner::TestingSeam`] vocabulary from its verified public surface
+//! The `freya` feature adds `runner`: the real `TestingRunner` glue —
+//! `runner::FreyaTestingHarness` owns a live runner and answers the
+//! `runner::TestingSeam` vocabulary from its verified public surface
 //! (bound at m79; the CI `adapter-freya` job runtime-tests it), including
 //! the §14 `run_in` state seam: a compiled `SeamTask` runs inside the
 //! hook's root context — the app state the reactive graph consumes — so
@@ -41,6 +41,8 @@ pub mod overlay;
 #[cfg(feature = "freya")]
 pub mod runner;
 
+// Re-export the AccessKit vocabulary this adapter's tree speaks in (P1.2).
+pub use accesskit;
 pub use buffer::{PendingEvent, SyncEventBuffer, click_sequence};
 pub use ids::AccessibilityMap;
 pub use keys::{KeyEvent, KeyPhase, key_sequence};
