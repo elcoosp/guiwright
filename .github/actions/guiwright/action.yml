@@ -1,0 +1,70 @@
+name: "guiwright"
+description: >-
+  Provision Guiwright, run a Rust GUI test suite, upload traces, and comment
+  screenshot diffs on pull requests. The billboard action for repos that adopt
+  guiwright (P4).
+
+inputs:
+  toolchain:
+    description: "Rust toolchain (default: the repo's MSRV, 1.85)."
+    required: false
+    default: "1.85"
+  command:
+    description: The test command to run.
+    required: false
+    default: "cargo test --workspace --locked"
+  trace-glob:
+    description: Glob for trace archives to upload as artifacts.
+    required: false
+    default: "**/guiwright-*.zip"
+  screenshot-glob:
+    description: Glob for screenshot diff artifacts to surface on PRs.
+    required: false
+    default: "**/tests/screenshots/**/*.diff.png"
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: ${{ inputs.toolchain }}
+      if: runner.os != 'Linux'
+    - name: Install Linux deps (software Vulkan for headless adapters)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y mesa-vulkan-drivers libvulkan1 vulkan-tools
+    - uses: Swatinem/rust-cache@v2
+    - name: Run tests
+      shell: bash
+      run: ${{ inputs.command }}
+    - name: Upload traces
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: guiwright-traces
+        path: ${{ inputs.trace-glob }}
+        if-no-files-found: ignore
+    - name: Comment screenshot diffs on PRs
+      if: always() && github.event_name == 'pull_request'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const { execSync } = require('child_process');
+          let files = [];
+          try {
+            files = execSync('git ls-files --others --exclude-standard -- "${{ inputs.screenshot-glob }}"')
+              .toString().trim().split('\n').filter(Boolean);
+          } catch (e) { files = []; }
+          if (files.length === 0) return;
+          const body = `### Guiwright screenshot diffs\n\n${files.length} baseline mismatch(es):\n` +
+            files.map((f) => `- \`${f}\``).join('\n') +
+            `\n\nDownload the \`guiwright-traces\` artifact to review. Bless with \`GUIWRIGHT_BLESS=1\` if intended.`;
+          await github.rest.issues.createComment({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            issue_number: context.issue.number,
+            body,
+          });
