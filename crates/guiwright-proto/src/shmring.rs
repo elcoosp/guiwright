@@ -701,10 +701,10 @@ impl FrameRingReader {
         deadline: Instant,
     ) -> Result<Option<RingFrame>, RingError> {
         loop {
-            if let Some(frame) = self.latest()? {
-                if frame.seq >= min_seq {
-                    return Ok(Some(frame));
-                }
+            if let Some(frame) = self.latest()?
+                && frame.seq >= min_seq
+            {
+                return Ok(Some(frame));
             }
             if Instant::now() >= deadline {
                 return Ok(None);

@@ -252,21 +252,21 @@ fn validate_seam(input: &ItemFn) -> Result<(), syn::Error> {
             "#[seam] takes at most (state: &mut S, scope: &str)",
         ));
     }
-    if let Some(arg) = first {
-        if !is_mut_ref(fn_arg_type(arg)) {
-            return Err(syn::Error::new_spanned(
-                arg,
-                "#[seam] state parameter must be `&mut S` (the runner context)",
-            ));
-        }
+    if let Some(arg) = first
+        && !is_mut_ref(fn_arg_type(arg))
+    {
+        return Err(syn::Error::new_spanned(
+            arg,
+            "#[seam] state parameter must be `&mut S` (the runner context)",
+        ));
     }
-    if let Some(arg) = second {
-        if !is_str_ref(fn_arg_type(arg)) {
-            return Err(syn::Error::new_spanned(
-                arg,
-                "#[seam] scope parameter must be `&str`",
-            ));
-        }
+    if let Some(arg) = second
+        && !is_str_ref(fn_arg_type(arg))
+    {
+        return Err(syn::Error::new_spanned(
+            arg,
+            "#[seam] scope parameter must be `&str`",
+        ));
     }
     match &input.sig.output {
         ReturnType::Default => Err(syn::Error::new_spanned(

@@ -361,12 +361,12 @@ impl FrameworkAdapter for MockAdapter {
     fn pump(&mut self, _deadline: FrameDeadline) -> PumpOutcome {
         // Drain the shared script channel first: queued updates ride this
         // pump's diff stream like any app-side change.
-        if let Some(shared) = self.shared.clone() {
-            if let Ok(mut queue) = shared.lock() {
-                for update in queue.drain(..) {
-                    self.updates.push_back(update);
-                    self.repaints_left += 1;
-                }
+        if let Some(shared) = self.shared.clone()
+            && let Ok(mut queue) = shared.lock()
+        {
+            for update in queue.drain(..) {
+                self.updates.push_back(update);
+                self.repaints_left += 1;
             }
         }
         self.seq += 1;
@@ -437,10 +437,10 @@ impl FrameworkAdapter for MockAdapter {
     /// drop the handle; the mock records it so tests can assert which
     /// window received what.
     fn input_window(&mut self, window: &str, ev: InputEvent) -> Result<(), AdapterError> {
-        if let Some(log) = &self.shared_input_log {
-            if let Ok(mut guard) = log.lock() {
-                guard.push((window.to_string(), ev.clone()));
-            }
+        if let Some(log) = &self.shared_input_log
+            && let Ok(mut guard) = log.lock()
+        {
+            guard.push((window.to_string(), ev.clone()));
         }
         self.window_events.push((window.to_string(), ev));
         Ok(())

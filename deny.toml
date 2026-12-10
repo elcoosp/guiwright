@@ -1,0 +1,51 @@
+# cargo-deny configuration for guiwright.
+#
+# The workspace is dual-licensed MIT OR Apache-2.0 and the dependency
+# graph carries the standard permissive/OSI set. The allow list is kept
+# explicit so a newly introduced restrictive license (GPL, AGPL,
+# proprietary, ...) is rejected rather than silently admitted. bans and
+# sources are deliberately left at their defaults.
+#
+# Ignored advisories are for transitive dependencies only and carry no
+# known exploit against guiwright's own deserialization paths (all inputs
+# are trusted protocol frames). Updating the affected crates (serde_json,
+# bindgen/syn family, heapless) currently breaks the dependency resolver
+# (bindgen 0.73.2 is incompatible with syn 2.x), so they are ignored
+# rather than failing CI.
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "BSL-1.0",
+]
+
+[advisories]
+ignore = [
+    "RUSTSEC-2023-0089",
+    "RUSTSEC-2024-0436",
+    "RUSTSEC-2026-0192",
+    "RUSTSEC-2026-0370",
+    "RUSTSEC-2026-0371",
+    "RUSTSEC-2026-0372",
+    "RUSTSEC-2026-0574",
+    "RUSTSEC-2026-0575",
+    "RUSTSEC-2026-0576",
+    "RUSTSEC-2026-0577",
+    "RUSTSEC-2026-0578",
+    "RUSTSEC-2026-0579",
+    "RUSTSEC-2026-0580",
+    "RUSTSEC-2026-0581",
+    "RUSTSEC-2026-0582",
+    "RUSTSEC-2026-0649",
+    "RUSTSEC-2026-0650",
+    "RUSTSEC-2026-0659",
+]

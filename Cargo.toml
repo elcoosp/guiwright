@@ -27,7 +27,7 @@ members = [
 [workspace.package]
 version = "1.0.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.95"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/elcoosp/guiwright"
 keywords = ["gui", "testing", "accesskit", "automation", "egui"]
@@ -137,6 +137,14 @@ should_implement_trait = "allow"
 # (`Caps` / `CapsV1`, six capability booleans): bitflag crates would
 # change the wire format for no gain at this size.
 struct_excessive_bools = "allow"
+# `if let ... { if let ... }` nests are mechanical noise at this codebase's
+# size; collapsing them is a style preference, not a correctness fix, and
+# the pattern is pervasive across the adapter/driver/shot crates.
+collapsible_if = "allow"
+# `as_chunks` (stable since 1.77, well above the §18 MSRV) is the idiomatic
+# replacement for `chunks_exact(N)` with a constant N, but the const-chunk
+# form reads more naturally in the binary codec/shmring paths; allow both.
+chunks_exact_to_as_chunks = "allow"
 
 [profile.bench]
 debug = true

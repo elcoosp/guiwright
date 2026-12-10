@@ -169,7 +169,7 @@ pub fn decode_png(bytes: &[u8]) -> Result<Image, ShotError> {
 fn expand_rgb(rgb: &[u8], width: u32, height: u32) -> Vec<u8> {
     let pixels = (width * height) as usize;
     let mut rgba = Vec::with_capacity(pixels * 4);
-    for px in rgb.chunks_exact(3) {
+    for px in rgb.as_chunks::<3>().0 {
         rgba.extend_from_slice(&[px[0], px[1], px[2], 255]);
     }
     rgba

@@ -82,10 +82,10 @@ impl Index {
                 v.retain(|k| *k != key);
             }
         }
-        if let Some(value) = &entry.value {
-            if let Some(v) = self.by_value.get_mut(value) {
-                v.retain(|k| *k != key);
-            }
+        if let Some(value) = &entry.value
+            && let Some(v) = self.by_value.get_mut(value)
+        {
+            v.retain(|k| *k != key);
         }
         self.test_ids.retain(|_, k| *k != key);
     }
@@ -896,24 +896,22 @@ impl TreeService {
     }
 
     fn subtree_has_text(&self, key: &NodeKey, m: &TextMatch) -> bool {
-        if let Some(entry) = self.entry_of(*key) {
-            if entry.label.as_deref().is_some_and(|l| m.matches(l))
-                || entry.value.as_deref().is_some_and(|v| m.matches(v))
-            {
-                return true;
-            }
+        if let Some(entry) = self.entry_of(*key)
+            && (entry.label.as_deref().is_some_and(|l| m.matches(l))
+                || entry.value.as_deref().is_some_and(|v| m.matches(v)))
+        {
+            return true;
         }
         let mut found = false;
         self.descendants(key, &mut |k, _| {
             if found {
                 return;
             }
-            if let Some(entry) = self.entry_of(k) {
-                if entry.label.as_deref().is_some_and(|l| m.matches(l))
-                    || entry.value.as_deref().is_some_and(|v| m.matches(v))
-                {
-                    found = true;
-                }
+            if let Some(entry) = self.entry_of(k)
+                && (entry.label.as_deref().is_some_and(|l| m.matches(l))
+                    || entry.value.as_deref().is_some_and(|v| m.matches(v)))
+            {
+                found = true;
             }
         });
         found

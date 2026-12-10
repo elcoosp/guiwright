@@ -87,8 +87,10 @@ pub fn diff(baseline: &Image, actual: &Image, threshold: f32) -> Option<DiffRepo
     let mut max = 0.0f32;
     for (a, b) in baseline
         .rgba
-        .chunks_exact(4)
-        .zip(actual.rgba.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(actual.rgba.as_chunks::<4>().0.iter())
     {
         let pa = [a[0], a[1], a[2], a[3]];
         let pb = [b[0], b[1], b[2], b[3]];

@@ -205,12 +205,11 @@ impl Handler for GwpBridge {
                     message: "session dropped the request".into(),
                 },
             };
-            if let Some(handle) = use_target {
-                if matches!(response, ResponseV1::WindowUsed { .. }) {
-                    if let Ok(mut guard) = window.lock() {
-                        *guard = Some(handle);
-                    }
-                }
+            if let Some(handle) = use_target
+                && matches!(response, ResponseV1::WindowUsed { .. })
+                && let Ok(mut guard) = window.lock()
+            {
+                *guard = Some(handle);
             }
             response
         }
@@ -769,10 +768,10 @@ async fn session_loop<A: FrameworkAdapter>(
     // publish into the store so a same-host client reads pixels outside
     // the door. A ring that fails to start is a session without the ring,
     // never a session that fails (the §15.6 backpressure posture).
-    if let Some(path) = frame_ring {
-        if let Err(err) = session.frame_ring_start(&path) {
-            tracing::debug!(path = %path.display(), %err, "frame ring did not start");
-        }
+    if let Some(path) = frame_ring
+        && let Err(err) = session.frame_ring_start(&path)
+    {
+        tracing::debug!(path = %path.display(), %err, "frame ring did not start");
     }
 
     // The session thread owns the event hub (§7, M12): subscriptions
@@ -876,13 +875,13 @@ fn publish_if_advanced<A: FrameworkAdapter>(
     if tree_seq > *published_tree {
         events.push(GwpEvent::V1(EventV1::TreeChanged { seq: tree_seq }));
     }
-    if frame_seq > *published_frame {
-        if let Some(stamp) = session.last_presented() {
-            events.push(GwpEvent::V1(EventV1::FramePresented {
-                seq: stamp.seq,
-                hash: stamp.hash,
-            }));
-        }
+    if frame_seq > *published_frame
+        && let Some(stamp) = session.last_presented()
+    {
+        events.push(GwpEvent::V1(EventV1::FramePresented {
+            seq: stamp.seq,
+            hash: stamp.hash,
+        }));
     }
     if !log_records.is_empty() && hub.wants(EventKindV1::Log) {
         events.extend(
@@ -1052,15 +1051,13 @@ fn checked_action_response<A: FrameworkAdapter>(
     let response = action_response(session, node, generation, action, force, timeout_ms);
     if let (Some(before), Some(acted_on), ResponseV1::ActionDone { .. }) =
         (before, acted_on, &response)
+        && let Some(checked) = checked_fact(session, &acted_on)
+        && checked != before
     {
-        if let Some(checked) = checked_fact(session, &acted_on) {
-            if checked != before {
-                hub.publish(&[GwpEvent::V1(EventV1::StateChange {
-                    node: acted_on,
-                    checked,
-                })]);
-            }
-        }
+        hub.publish(&[GwpEvent::V1(EventV1::StateChange {
+            node: acted_on,
+            checked,
+        })]);
     }
     response
 }
@@ -1895,13 +1892,14 @@ fn subscribe_resume<A: FrameworkAdapter>(
             seq: session.tree_seq(),
         }));
     }
-    if honored.contains(&EventKindV1::FramePresented) && session.frame_seq() > cursor.frame_seq {
-        if let Some(stamp) = session.last_presented() {
-            replay.push(GwpEvent::V1(EventV1::FramePresented {
-                seq: stamp.seq,
-                hash: stamp.hash,
-            }));
-        }
+    if honored.contains(&EventKindV1::FramePresented)
+        && session.frame_seq() > cursor.frame_seq
+        && let Some(stamp) = session.last_presented()
+    {
+        replay.push(GwpEvent::V1(EventV1::FramePresented {
+            seq: stamp.seq,
+            hash: stamp.hash,
+        }));
     }
     // At most two events into a fresh bounded queue (§15.6): a full queue
     // here means the client vanished mid-handshake — the publish path's

@@ -1230,10 +1230,10 @@ impl<A: FrameworkAdapter> Session<A> {
     ) -> Result<Option<guiwright_inspect::codegen::NodeFacts>, CoreError> {
         // Validate before touching state: an unknown handle composites
         // nothing (§7 "old clients get clean errors" discipline).
-        if let Some(key) = node {
-            if self.tree.node(&key).is_none() {
-                return Err(CoreError::UnknownNode { key });
-            }
+        if let Some(key) = node
+            && self.tree.node(&key).is_none()
+        {
+            return Err(CoreError::UnknownNode { key });
         }
         self.highlight = node;
         if self.overlay_active {

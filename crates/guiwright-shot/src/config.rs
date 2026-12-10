@@ -110,15 +110,15 @@ impl GuiwrightConfig {
     /// (off|on|on-failure), `GUIWRIGHT_BASELINE_DIR`. Invalid values are
     /// ignored (the config value stands) — a bad env var never panics a run.
     pub fn with_env(mut self) -> Self {
-        if let Ok(ms) = std::env::var("GUIWRIGHT_TIMEOUT_ACTION") {
-            if let Ok(ms) = ms.parse::<u64>() {
-                self.timeouts.action = Some(ms);
-            }
+        if let Ok(ms) = std::env::var("GUIWRIGHT_TIMEOUT_ACTION")
+            && let Ok(ms) = ms.parse::<u64>()
+        {
+            self.timeouts.action = Some(ms);
         }
-        if let Ok(ms) = std::env::var("GUIWRIGHT_TIMEOUT_ASSERT") {
-            if let Ok(ms) = ms.parse::<u64>() {
-                self.timeouts.assert = Some(ms);
-            }
+        if let Ok(ms) = std::env::var("GUIWRIGHT_TIMEOUT_ASSERT")
+            && let Ok(ms) = ms.parse::<u64>()
+        {
+            self.timeouts.assert = Some(ms);
         }
         if let Ok(mode) = std::env::var("GUIWRIGHT_TRACE_MODE") {
             self.trace.mode = match mode.as_str() {
@@ -127,10 +127,10 @@ impl GuiwrightConfig {
                 _ => TraceMode::Off,
             };
         }
-        if let Ok(dir) = std::env::var("GUIWRIGHT_BASELINE_DIR") {
-            if !dir.is_empty() {
-                self.baseline_dir = Some(dir);
-            }
+        if let Ok(dir) = std::env::var("GUIWRIGHT_BASELINE_DIR")
+            && !dir.is_empty()
+        {
+            self.baseline_dir = Some(dir);
         }
         self
     }

@@ -234,12 +234,12 @@ fn choose_selector(
         });
     }
     // Tier 1 — role + accessible name.
-    if let (Some(role), Some(name)) = (facts.role.as_deref(), facts.name.as_deref()) {
-        if let Some(role) = parse_role(role) {
-            let selector = Selector::role_named(role, TextMatch::exact(name));
-            if let Some(choice) = checked(tree, selector, CostTier::RoleName, scope) {
-                return Ok(choice);
-            }
+    if let (Some(role), Some(name)) = (facts.role.as_deref(), facts.name.as_deref())
+        && let Some(role) = parse_role(role)
+    {
+        let selector = Selector::role_named(role, TextMatch::exact(name));
+        if let Some(choice) = checked(tree, selector, CostTier::RoleName, scope) {
+            return Ok(choice);
         }
     }
     // Tier 2 — label.

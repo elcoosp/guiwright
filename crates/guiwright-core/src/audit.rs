@@ -132,20 +132,20 @@ pub fn audit_tree(tree: &TreeService, config: AuditConfig) -> AuditReport {
         }
 
         // Rule: interactive hit targets must meet the minimum size.
-        if is_interactive(role) {
-            if let Some(bounds) = node.bounding_box() {
-                let w = bounds.x1 - bounds.x0;
-                let h = bounds.y1 - bounds.y0;
-                if w > 0.0 && h > 0.0 && (w < config.min_target_px || h < config.min_target_px) {
-                    findings.push(AuditFinding {
-                        node: tree.describe(key),
-                        rule: "hit-target",
-                        message: format!(
-                            "interactive target is {w:.0}×{h:.0}px — below the {:.0}×{:.0}px minimum",
-                            config.min_target_px, config.min_target_px
-                        ),
-                    });
-                }
+        if is_interactive(role)
+            && let Some(bounds) = node.bounding_box()
+        {
+            let w = bounds.x1 - bounds.x0;
+            let h = bounds.y1 - bounds.y0;
+            if w > 0.0 && h > 0.0 && (w < config.min_target_px || h < config.min_target_px) {
+                findings.push(AuditFinding {
+                    node: tree.describe(key),
+                    rule: "hit-target",
+                    message: format!(
+                        "interactive target is {w:.0}×{h:.0}px — below the {:.0}×{:.0}px minimum",
+                        config.min_target_px, config.min_target_px
+                    ),
+                });
             }
         }
     }

@@ -532,9 +532,9 @@ impl FrameworkAdapter for EguiAdapter {
     /// so per-test `reset_state()` works for egui. Without attached state
     /// this is the honest capability-matrix "no" ([`AdapterError::Unsupported`]).
     fn run_in(&mut self, task: guiwright_driver::seams::SeamTask) -> Result<String, AdapterError> {
-        let mut state = self.state.take().ok_or_else(|| {
-            AdapterError::Unsupported("run_in (state seams, §14) — attach state via with_state")
-        })?;
+        let mut state = self.state.take().ok_or(AdapterError::Unsupported(
+            "run_in (state seams, §14) — attach state via with_state",
+        ))?;
         let result = task(state.as_mut());
         self.state = Some(state);
         result.map_err(AdapterError::Internal)

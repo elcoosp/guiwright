@@ -84,10 +84,10 @@ fn sha1(data: &[u8]) -> [u8; 20] {
     }
     msg.extend_from_slice(&bit_len.to_be_bytes());
 
-    for block in msg.chunks_exact(64) {
+    for block in msg.as_chunks::<64>().0 {
         let mut schedule = [0u32; 80];
-        for (slot, word) in block.chunks_exact(4).enumerate() {
-            schedule[slot] = u32::from_be_bytes(word.try_into().expect("4-byte word"));
+        for (slot, word) in block.as_chunks::<4>().0.iter().enumerate() {
+            schedule[slot] = u32::from_be_bytes(*word);
         }
         for slot in 16..80 {
             schedule[slot] = (schedule[slot - 3]
@@ -137,7 +137,7 @@ fn sha1(data: &[u8]) -> [u8; 20] {
 fn base64_encode(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks_exact(3) {
+    for chunk in data.as_chunks::<3>().0 {
         let word = (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8) | u32::from(chunk[2]);
         out.push(ALPHABET[(word >> 18) as usize & 0x3f] as char);
         out.push(ALPHABET[(word >> 12) as usize & 0x3f] as char);
