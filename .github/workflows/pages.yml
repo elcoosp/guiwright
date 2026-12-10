@@ -1,8 +1,11 @@
 name: Pages
 
 # Landing page (docs/index.html, staged with the logo and the product
-# proposal) on GitHub Pages. Source = GitHub Actions; configure-pages
-# with enablement creates the Pages site on first run.
+# proposal) on GitHub Pages. Source = GitHub Actions.
+# ONE-TIME OWNER STEP: the site must be enabled by hand once —
+# Settings → Pages → Build and deployment → Source: "GitHub Actions"
+# (the workflow token cannot create the site; verified 2026-12-10,
+# run 48664238706). Until then this workflow fails at deploy.
 
 on:
   push:
@@ -38,8 +41,6 @@ jobs:
           cp docs/index.html docs/logo.png _site/
           cp docs/product/proposal.html _site/product/
       - uses: actions/configure-pages@v5
-        with:
-          enablement: true
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
