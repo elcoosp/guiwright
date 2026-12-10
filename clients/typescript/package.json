@@ -6,13 +6,20 @@
   "license": "MIT OR Apache-2.0",
   "main": "dist/client.js",
   "types": "dist/client.d.ts",
+  "bin": {
+    "guiwright-mcp": "dist/mcp.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/client.d.ts",
       "import": "./dist/client.js"
     },
     "./src/*": "./src/*",
-    "./gwp-schema.json": "./gwp-schema.json"
+    "./gwp-schema.json": "./gwp-schema.json",
+    "./mcp": {
+      "types": "./dist/mcp.d.ts",
+      "import": "./dist/mcp.js"
+    }
   },
   "files": [
     "dist",
@@ -25,7 +32,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "node scripts/build-check.ts",
-    "test": "node --test test/codec.test.ts test/regex.test.ts test/getby.test.ts test/trace.test.ts test/wait.test.ts test/expect.test.ts test/count.test.ts test/description.test.ts test/state.test.ts test/editable.test.ts test/client.test.ts test/e2e-full-stack.test.ts",
+    "test": "node --test test/codec.test.ts test/regex.test.ts test/getby.test.ts test/trace.test.ts test/wait.test.ts test/expect.test.ts test/count.test.ts test/description.test.ts test/state.test.ts test/editable.test.ts test/client.test.ts test/mcp.test.ts test/e2e-full-stack.test.ts",
     "e2e": "node scripts/e2e.ts",
     "example:count": "node examples/count_assertions.ts",
     "example:identity": "node examples/identity_assertions.ts",
