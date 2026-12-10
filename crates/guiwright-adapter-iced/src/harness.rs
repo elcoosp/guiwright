@@ -179,7 +179,7 @@ impl<S: SimulatorSeam> IcedAdapter<S> {
 
     /// Build the adapter with the **default** stock-widget role registry
     /// (P2): `get_by_role` works out of the box for the iced vocabulary
-    /// (button, text_input, checkbox, …). Apps that need custom kinds
+    /// (button, `text_input`, checkbox, …). Apps that need custom kinds
     /// contribute an override via [`RoleRegistry::register`] and pass it to
     /// [`new`](Self::new) instead — contribution becomes an override, not a
     /// prerequisite.
