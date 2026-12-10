@@ -87,6 +87,23 @@ pub enum Command {
         /// it from the reports (the m5 §4 deferral, closed).
         trace: bool,
     },
+    /// `guiwright fuzz <target>` — seeded action-sequence generation
+    /// from the live a11y tree, replayed through the runner, failures
+    /// greedily shrunk to a minimal `gwtest/v1` spec (proposal R3).
+    Fuzz {
+        /// Session target (required — generation feeds on the live tree).
+        target: ConnectTarget,
+        /// Replay seed: same tree + same seed = same campaign.
+        seed: u64,
+        /// Scenarios to generate.
+        scenarios: usize,
+        /// Action pairs (get + verb) per scenario.
+        steps: usize,
+        /// Directory the generated/shrunk specs land in.
+        out: PathBuf,
+        /// Per-step deadline propagated to the runner (ms).
+        timeout_ms: u64,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -156,6 +173,16 @@ COMMANDS:
         [--trace]         Record a per-scenario trace beside the reports
                           and deep-link it (the m5 §4 deferral, closed).
         [-q | --quiet]    Suppress per-scenario progress lines.
+    fuzz <target>       Seeded fuzz campaign against a live session:
+                          generate action sequences from the real a11y
+                          tree, run them through the runner, and shrink
+                          every failure to a minimal gwtest/v1 spec.
+        [--uds <path> | --tcp <addr> | --ws <addr>]   Session target.
+        [--seed <n>]      Replay seed (default 42; same seed = same campaign).
+        [--scenarios <n>] Scenarios to generate (default 8).
+        [--steps <n>]     Action pairs per scenario (default 4).
+        [--timeout <ms>]  Per-step deadline (default 5000).
+        [--out <dir>]     Spec directory (default guiwright-fuzz/).
     --help | --version
 
 Run `guiwright repl` and type `help` for the in-session command list."
@@ -182,6 +209,7 @@ pub fn parse_args(argv: &[String]) -> Result<Command, CliError> {
         "install-deps" => parse_install_deps_args(&argv[1..]),
         "codegen" => parse_codegen_args(&argv[1..]),
         "test" => parse_test_args(&argv[1..]),
+        "fuzz" => parse_fuzz_args(&argv[1..]),
         other => Err(CliError::UnknownCommand(other.to_string())),
     }
 }
@@ -490,6 +518,80 @@ fn parse_numeric_flag<T: std::str::FromStr>(
     value
         .parse::<T>()
         .map_err(|_| CliError::BadValue(format!("`{value}` is not {what}")))
+}
+
+/// `guiwright fuzz <target> [--seed N] [--scenarios N] [--steps N]
+/// [--timeout <ms>] [--out <dir>]` — the target takes the same forms
+/// the REPL's does; bare positional targets parse through
+/// `ConnectTarget::parse` (the typed-error discipline).
+fn parse_fuzz_args(mut rest: &[String]) -> Result<Command, CliError> {
+    let mut target: Option<ConnectTarget> = None;
+    let mut seed: u64 = 42;
+    let mut scenarios: usize = 8;
+    let mut steps: usize = 4;
+    let mut timeout_ms: u64 = 5000;
+    let mut out = PathBuf::from("guiwright-fuzz");
+    while let Some(flag) = rest.first() {
+        match flag.as_str() {
+            "--uds" | "--tcp" | "--ws" => {
+                if target.is_some() {
+                    return Err(CliError::Usage(
+                        "--uds, --tcp and --ws are mutually exclusive",
+                    ));
+                }
+                let (parsed, consumed) = parse_target_flag(flag, rest)?;
+                target = Some(parsed);
+                rest = &rest[consumed..];
+            }
+            "--seed" => {
+                seed = parse_numeric_flag(rest, "--seed needs a number", "a seed")?;
+                rest = &rest[2..];
+            }
+            "--scenarios" => {
+                scenarios = parse_numeric_flag(rest, "--scenarios needs a count", "a count")?;
+                rest = &rest[2..];
+            }
+            "--steps" => {
+                steps = parse_numeric_flag(rest, "--steps needs a count", "a count")?;
+                rest = &rest[2..];
+            }
+            "--timeout" => {
+                timeout_ms =
+                    parse_numeric_flag(rest, "--timeout needs milliseconds", "milliseconds")?;
+                rest = &rest[2..];
+            }
+            "--out" => {
+                let value = flag_value(rest, "--out needs a path")?;
+                out = PathBuf::from(value);
+                rest = &rest[2..];
+            }
+            other => {
+                if target.is_some() {
+                    return Err(CliError::UnknownCommand(other.to_string()));
+                }
+                target = Some(
+                    ConnectTarget::parse(other).map_err(|e| CliError::BadValue(e.to_string()))?,
+                );
+                rest = &rest[1..];
+            }
+        }
+    }
+    let target = target.ok_or(CliError::Usage(
+        "fuzz needs a session target: --uds <path> | --tcp <addr> | --ws <addr> | <target>",
+    ))?;
+    if scenarios == 0 || steps == 0 {
+        return Err(CliError::BadValue(
+            "--scenarios and --steps must be at least 1".to_string(),
+        ));
+    }
+    Ok(Command::Fuzz {
+        target,
+        seed,
+        scenarios,
+        steps,
+        out,
+        timeout_ms,
+    })
 }
 
 fn parse_test_args(rest: &[String]) -> Result<Command, CliError> {

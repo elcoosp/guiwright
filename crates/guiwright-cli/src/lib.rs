@@ -25,6 +25,10 @@
 //!   discovers `gwtest/v1` scenario specs and drives them over GWP with
 //!   workers, retries, sharding and json/junit/html reports (§5.2
 //!   "nextest/report glue, sharding", §11 "multiple apps per host").
+//! * [`mod@fuzz`] — `guiwright fuzz <target>`: seeded action-sequence
+//!   generation from the live a11y tree, replayed through the runner,
+//!   failures greedily shrunk to a minimal `gwtest/v1` spec (proposal
+//!   R3).
 //! * [`spec`] — the `gwtest/v1` spec format: scenarios whose steps are
 //!   strings in the [`repl`] command language, so a session rehearsed in
 //!   the REPL pastes into a spec verbatim.
@@ -39,6 +43,7 @@ pub mod args;
 pub mod bless;
 pub mod codegen;
 pub mod deps;
+pub mod fuzz;
 pub mod live_html;
 pub mod repl;
 pub mod report;
@@ -51,6 +56,7 @@ pub use args::{CliError, Command, help_text, parse_args};
 pub use bless::{BlessReport, bless_dir};
 pub use codegen::{CodegenError, CodegenLaunch, CodegenOutcome, codegen_launch};
 pub use deps::{install_deps_command, platform_deps};
+pub use fuzz::{FuzzError, FuzzOptions, FuzzOutcome, ShrunkFailure, fuzz};
 pub use live_html::{DEFAULT_CAPTURE_MS, LiveHtmlError, live_html};
 pub use repl::{Line, Repl, StepOutcome};
 pub use runner::{RunOutcome, RunnerError, TestOptions};

@@ -39,49 +39,22 @@ fn run(argv: &[String]) -> i32 {
             return 2;
         }
     };
+    // Fuzz dispatches before the big match: its six-field pattern would
+    // push `run` over the line budget the clippy gate enforces.
+    if let Command::Fuzz {
+        target,
+        seed,
+        scenarios,
+        steps,
+        out,
+        timeout_ms,
+    } = &command
+    {
+        return run_fuzz(target, *seed, *scenarios, *steps, out.clone(), *timeout_ms);
+    }
     match command {
         Command::Repl { target, json } => run_repl(target, json),
-        Command::Test {
-            paths,
-            target,
-            workers,
-            retries,
-            timeout_ms,
-            shard,
-            repeat_each,
-            list,
-            quiet,
-            reports,
-            out,
-            trace,
-        } => {
-            // The runner is IO-bound (one GWP connection per attempt);
-            // a current-thread runtime interleaves the workers on the
-            // await points.
-            let rt = match current_thread_runtime() {
-                Ok(rt) => rt,
-                Err(err) => {
-                    eprintln!("error: tokio runtime: {err}");
-                    return 1;
-                }
-            };
-            rt.block_on(test_loop(
-                guiwright_cli::runner::TestOptions {
-                    target,
-                    workers,
-                    retries,
-                    timeout_ms,
-                    shard,
-                    repeat_each,
-                    list,
-                    quiet,
-                    reports,
-                    out,
-                    trace,
-                },
-                paths,
-            ))
-        }
+        cmd @ Command::Test { .. } => run_test_command(cmd),
         Command::ShowTrace { archive, out, open } => match show_trace(&archive, out, open) {
             Ok(path) => {
                 println!("{}", path.display());
@@ -112,6 +85,7 @@ fn run(argv: &[String]) -> i32 {
             out,
         }),
         Command::Bless { dir, dry_run } => run_bless(&dir, dry_run),
+        Command::Fuzz { .. } => unreachable!("fuzz is dispatched above"),
         Command::InstallDeps { run } => match install_deps_command(run) {
             Ok(_) => 0,
             Err(err) => {
@@ -119,6 +93,109 @@ fn run(argv: &[String]) -> i32 {
                 1
             }
         },
+    }
+}
+
+/// The `guiwright test` dispatch (extracted from `run` so the dispatch
+/// fn stays inside the line budget): build the runner options, give
+/// the IO-bound runner a current-thread runtime (one GWP connection
+/// per attempt, interleaved on the await points), and run.
+fn run_test_command(cmd: Command) -> i32 {
+    let Command::Test {
+        paths,
+        target,
+        workers,
+        retries,
+        timeout_ms,
+        shard,
+        repeat_each,
+        list,
+        quiet,
+        reports,
+        out,
+        trace,
+    } = cmd
+    else {
+        unreachable!("guarded by the dispatch arm");
+    };
+    let rt = match current_thread_runtime() {
+        Ok(rt) => rt,
+        Err(err) => {
+            eprintln!("error: tokio runtime: {err}");
+            return 1;
+        }
+    };
+    rt.block_on(test_loop(
+        guiwright_cli::runner::TestOptions {
+            target,
+            workers,
+            retries,
+            timeout_ms,
+            shard,
+            repeat_each,
+            list,
+            quiet,
+            reports,
+            out,
+            trace,
+        },
+        paths,
+    ))
+}
+
+/// The `guiwright fuzz` front-end (proposal R3): one campaign —
+/// generate from the live tree, run, shrink failures. Exit 1 when a
+/// shrunk failure remains (the fuzzer found something), 0 when clean,
+/// 2 on setup errors (no target tree, unwritable out dir).
+fn run_fuzz(
+    target: &guiwright_cli::ConnectTarget,
+    seed: u64,
+    scenarios: usize,
+    steps: usize,
+    out: std::path::PathBuf,
+    timeout_ms: u64,
+) -> i32 {
+    let opts = guiwright_cli::FuzzOptions {
+        seed,
+        scenarios,
+        steps_per_scenario: steps,
+        out,
+        timeout_ms,
+    };
+    let opts = &opts;
+    let rt = match current_thread_runtime() {
+        Ok(rt) => rt,
+        Err(err) => {
+            eprintln!("error: tokio runtime: {err}");
+            return 1;
+        }
+    };
+    match rt.block_on(guiwright_cli::fuzz(target, opts)) {
+        Ok(outcome) => {
+            println!(
+                "fuzz: {} scenario(s), {} passed, {} failing (shrunk spec(s) in {})",
+                outcome.scenarios,
+                outcome.passed,
+                outcome.failures.len(),
+                opts.out.display()
+            );
+            for failure in &outcome.failures {
+                println!(
+                    "failure: {} — minimal {} step(s) in {}",
+                    failure.scenario,
+                    failure.steps.len(),
+                    failure.spec_path.display()
+                );
+                for step in &failure.steps {
+                    println!("  {step}");
+                }
+            }
+            i32::from(!outcome.failures.is_empty())
+        }
+        Err(err) => {
+            eprintln!("error: {err}");
+            2
+        }
     }
 }
 
