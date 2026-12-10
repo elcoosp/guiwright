@@ -1,0 +1,75 @@
+name: Canary
+
+# Weekly upstream-drift canary (§18 promises CI against each framework's
+# release AND main; framework churn is the #1 recorded risk — see
+# docs/prod-ready.md P4). The PR CI runs on the lockfile; this job runs
+# on a schedule so a breaking upstream release pages us before a user
+# hits it. It re-resolves dependencies (`cargo update -w`) and runs the
+# workspace suite plus the feature-gated adapter legs (iced/freya are
+# where framework churn lands first). A failure opens/updates a
+# `canary` issue instead of silently reddening a cron nobody watches.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: canary-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  canary:
+    name: upstream canary (${{ matrix.adapter }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter:
+          - { crate: guiwright-core, label: workspace }
+          - { crate: guiwright-adapter-iced, feature: iced, label: iced }
+          - { crate: guiwright-adapter-freya, feature: freya, label: freya }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libfreetype-dev libfontconfig1-dev mesa-vulkan-drivers libvulkan1
+      # Re-resolve against the latest compatible upstream releases: this
+      # is the drift the lockfile normally hides. The refreshed lockfile
+      # is used for this job only — never committed from here.
+      - name: Refresh dependencies to latest compatible upstream
+        run: cargo update -w
+      - name: Test (canary lockfile)
+        run: |
+          if [ -n "${{ matrix.feature }}" ]; then
+            cargo test -p ${{ matrix.crate }} --features ${{ matrix.feature }}
+          else
+            cargo test --workspace
+          fi
+
+  report:
+    name: open/update canary issue on failure
+    needs: canary
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: File or update the canary issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title="Weekly upstream canary failure ($(date +%F))"
+          existing=$(gh issue list --repo "${{ github.repository }}" --label canary --state open --json number,title --jq '.[0].number // empty')
+          body="The weekly upstream canary failed. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} — re-resolve drift (framework releases) is the usual cause; PR CI on the committed lockfile is unaffected."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "${{ github.repository }}" --body "$body"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$title" --label canary --body "$body"
+          fi

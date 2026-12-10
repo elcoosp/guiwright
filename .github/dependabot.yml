@@ -1,0 +1,28 @@
+# Weekly dependency PRs (docs/prod-ready.md P4): framework churn is the
+# #1 recorded risk, so upstream releases arrive as reviewable PRs on a
+# cadence instead of surprises. Grouped per ecosystem to keep the queue
+# glanceable; the cargo group excludes nothing — the workspace lockfile
+# is the product.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      workspace:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /clients/typescript
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
