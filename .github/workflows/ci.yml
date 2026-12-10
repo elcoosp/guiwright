@@ -279,6 +279,11 @@ jobs:
       - uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
           baseline-rev: ${{ vars.SEMVER_BASELINE_REV || 'v0.2.0' }}
+          # guiwright-conformance joined the workspace after v0.2.0, so
+          # it has no baseline manifest to compare against — the action
+          # errors instead of skipping it. Exclude it until the baseline
+          # moves to v1.0.0 (then this exclusion can go).
+          exclude: guiwright-conformance
 
   # Dependency hygiene: advisories + license/ban/supply-chain policy.
   deny:
@@ -291,25 +296,31 @@ jobs:
         with:
           command: check
       - run: cargo install cargo-audit --locked || true
-      - run: cargo audit --deny warnings --no-yanked \
-          --ignore RUSTSEC-2023-0089 \
-          --ignore RUSTSEC-2024-0436 \
-          --ignore RUSTSEC-2026-0192 \
-          --ignore RUSTSEC-2026-0370 \
-          --ignore RUSTSEC-2026-0371 \
-          --ignore RUSTSEC-2026-0372 \
-          --ignore RUSTSEC-2026-0574 \
-          --ignore RUSTSEC-2026-0575 \
-          --ignore RUSTSEC-2026-0576 \
-          --ignore RUSTSEC-2026-0577 \
-          --ignore RUSTSEC-2026-0578 \
-          --ignore RUSTSEC-2026-0579 \
-          --ignore RUSTSEC-2026-0580 \
-          --ignore RUSTSEC-2026-0581 \
-          --ignore RUSTSEC-2026-0582 \
-          --ignore RUSTSEC-2026-0649 \
-          --ignore RUSTSEC-2026-0650 \
-          --ignore RUSTSEC-2026-0659
+      # Block scalar, not a folded plain scalar: YAML folds plain
+      # multi-line scalars to spaces, turning `\` + newline into an
+      # escaped space glued to the next flag (`' --ignore'` — cargo
+      # audit rejects it as an unknown subcommand). The literal block
+      # keeps the shell continuations intact.
+      - run: |
+          cargo audit --deny warnings --no-yanked \
+            --ignore RUSTSEC-2023-0089 \
+            --ignore RUSTSEC-2024-0436 \
+            --ignore RUSTSEC-2026-0192 \
+            --ignore RUSTSEC-2026-0370 \
+            --ignore RUSTSEC-2026-0371 \
+            --ignore RUSTSEC-2026-0372 \
+            --ignore RUSTSEC-2026-0574 \
+            --ignore RUSTSEC-2026-0575 \
+            --ignore RUSTSEC-2026-0576 \
+            --ignore RUSTSEC-2026-0577 \
+            --ignore RUSTSEC-2026-0578 \
+            --ignore RUSTSEC-2026-0579 \
+            --ignore RUSTSEC-2026-0580 \
+            --ignore RUSTSEC-2026-0581 \
+            --ignore RUSTSEC-2026-0582 \
+            --ignore RUSTSEC-2026-0649 \
+            --ignore RUSTSEC-2026-0650 \
+            --ignore RUSTSEC-2026-0659
 
   # Doc gate: broken intra-doc links and warnings fail the build.
   doc:
