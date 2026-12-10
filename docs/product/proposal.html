@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guiwright — product proposal</title>
+<meta name="description" content="The durable product record for Guiwright: beachhead, value proposition, hypotheses, roadmap and open decisions. Sources dated 2026-12-11.">
+<style>
+  :root { color-scheme: light dark; --fg:#1c1e21; --muted:#5b6470; --accent:#2563eb; --card:#f4f6f9; --border:#dfe3ea; --warn:#8a6d00; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e6e9ee; --muted:#9aa3ae; --card:#171b21; --border:#2a313b; --warn:#e3c964; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); }
+  main { max-width: 860px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size:1.8rem; margin-bottom:.25rem; }
+  h2 { margin-top:2.25rem; font-size:1.25rem; }
+  .sub, .note { color:var(--muted); font-size:.92rem; }
+  .note { border-left:3px solid var(--warn); padding-left:.75rem; }
+  table { border-collapse:collapse; width:100%; margin:.75rem 0; font-size:.92rem; }
+  th, td { border:1px solid var(--border); padding:.45rem .6rem; text-align:left; vertical-align:top; }
+  th { background:var(--card); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9em; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1rem 1.25rem; }
+  a { color:var(--accent); }
+  footer { margin-top:3rem; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Guiwright — product proposal</h1>
+<p class="sub">Durable record, drafted 2026-12-11 from the <code>product</code> skill pack
+(propose → competitor-analysis → market-segments → beachhead-segment → value-proposition →
+value-curve → growth-loops). Every claim is typed: <strong>observed</strong> (source + date),
+<strong>inference</strong> (derived, labeled), or <strong>assumption</strong> (to test).
+Scores below are assumptions — no user interviews yet.</p>
+
+<p class="note">Verdict in three lines: (1) the library is finished enough; the product did not
+exist where users install from — every crate and the npm client returned 404 and no GitHub
+Release existed, while the README claimed “Stable at 1.0.0” (observed, crates.io / npm /
+GitHub APIs, 2026-12-11). (2) The four stargazers are not random: two are exactly the
+beachhead, with dated evidence. (3) The highest-leverage move is publish → one real external
+test suite → an agent-facing MCP surface.</p>
+
+<h2>1. What Guiwright is</h2>
+<p>Playwright-shaped GUI testing for Rust, resolved against each framework's <em>real</em>
+AccessKit tree, with event-driven auto-wait (no sleeps), real input pipelines, perceptual
+screenshot baselines, and replayable <code>gwtrace</code> archives. Seven adapters (egui,
+Masonry, iced, Freya, Slint, Floem, GPUI); one contract over four doors (in-process, UDS,
+TCP, WebSocket). <strong>Statement:</strong> “Guiwright is Playwright for native Rust GUIs:
+your egui/iced app's real accessibility tree, auto-waited locators, pixel baselines and
+time-travel traces — headless in <code>cargo test</code>, free.”</p>
+
+<h2>2. Evidence</h2>
+<table>
+<tr><th>#</th><th>Claim</th><th>Kind</th><th>Source</th></tr>
+<tr><td>E1</td><td>Guiwright v1.0.0 in-repo, unpublished anywhere (crates.io, npm, GitHub Releases all empty; only stale tag <code>v0.2.0</code>)</td><td>observed</td><td>crates.io / npm / GitHub APIs, 2026-12-11</td></tr>
+<tr><td>E2</td><td>4 stars; cpursley starred 2026-11-20, JhonMA82 2026-11-23</td><td>observed</td><td>GitHub events API, 2026-12-11</td></tr>
+<tr><td>E3</td><td>cpursley is building/contributing to <strong>Sketch-Rust</strong>, an appraisal sketching app in Rust (iced + wgpu, Win/macOS/Android/web, real MSI releases)</td><td>observed</td><td>GarmonBz/Sketch-Rust README/Cargo.toml + his PR/issue events</td></tr>
+<tr><td>E4</td><td>cpursley starred AccessKit, iced-mcp, shadcn-iced, iced-kit and the wider iced ecosystem in the same window</td><td>observed</td><td>his star events</td></tr>
+<tr><td>E5</td><td>JhonMA82 ships <strong>universal-rust-app-starter</strong> v2.0.0-candidate: “multi-profile Rust application generator with agent-ready defaults”, <code>--capability automation --verify</code></td><td>observed</td><td>repo README</td></tr>
+<tr><td>E6</td><td>An open issue in cpursley's orbit asks for exactly Guiwright: “Find UI by name: stable widget ids and iced selectors for headless tests <strong>and agents</strong>”</td><td>observed</td><td>alplabai/signex#2426</td></tr>
+<tr><td>E7</td><td>kittest = AccessKit GUI testing; egui_kittest adds wgpu snapshots (egui-centric, query-library shaped)</td><td>observed</td><td>kittest / egui_kittest READMEs</td></tr>
+<tr><td>E8</td><td>iced_test = headless iced runtime + <code>ice</code> spec format (one framework)</td><td>observed</td><td>iced_test README</td></tr>
+<tr><td>E9</td><td>Playwright drives browsers only; native desktop needs WebView2 hacks; Squish is commercial, quote-based, no free edition</td><td>observed</td><td>Playwright docs; Squish pricing pages</td></tr>
+<tr><td>E10</td><td>syphrpunk / jmikedupont2 are mass-starers evaluating AI-agent tooling</td><td>observed</td><td>their star/repo events</td></tr>
+<tr><td>E11</td><td>Agent-tooling builders want a GUI control surface</td><td>inference (E6, E10)</td><td>—</td></tr>
+<tr><td>E12</td><td>iced/egui product builders will adopt a new harness if installable in 10 minutes</td><td><strong>assumption — test first</strong></td><td>—</td></tr>
+</table>
+
+<h2>3. Alternatives</h2>
+<table>
+<tr><th>Alternative</th><th>Does well</th><th>Fails this segment where</th></tr>
+<tr><td><strong>kittest / egui_kittest</strong> (direct)</td><td>AccessKit queries, egui snapshots, rerun pedigree</td><td>Query-lib shaped; no Playwright auto-wait/strict locators/trace viewer/runner/remote doors; egui-centric</td></tr>
+<tr><td><strong>Framework-native</strong> (iced_test, freya_testing, Slint backend)</td><td>Faithful headless runtime per framework</td><td>One framework each; no cross-framework contract, perceptual baselines, trace scrubber, or audit family</td></tr>
+<tr><td><strong>Playwright on a WebView build</strong> (substitute)</td><td>Mature DX, traces, codegen</td><td>Only tests the web shell, not the native Rust app</td></tr>
+<tr><td><strong>Squish / OS-level automation</strong> (commercial)</td><td>Object-based desktop testing, CI</td><td>Quote-based licensing, Qt-centric, no AccessKit semantics, no Rust in-process mode</td></tr>
+<tr><td><strong>Do nothing</strong> (manual QA + view-model unit tests)</td><td>Free, zero setup</td><td>Regressions ship to users; pixel/a11y bugs invisible — the actual status quo</td></tr>
+</table>
+<p><strong>Differentiation:</strong> nobody else offers one Playwright-shaped contract across
+7 Rust frameworks, on the real a11y tree, with traces + audit + remote agent doors, free and
+<code>unsafe</code>-free.</p>
+
+<h2>4. Beachhead</h2>
+<table>
+<tr><th>Segment</th><th>Burning pain</th><th>Adoption*</th><th>Winnable</th><th>Referral</th><th>Σ</th></tr>
+<tr><td><strong>S1. Solo/small-team devs shipping iced/egui desktop apps to real users</strong> (cpursley, Sketch-Rust)</td><td>5</td><td>3</td><td>5</td><td>4</td><td><strong>17</strong></td></tr>
+<tr><td>S2. Agent-driven app-starter / generator authors (JhonMA82)</td><td>4</td><td>2</td><td>4</td><td>5</td><td>15</td></tr>
+<tr><td>S3. Agent computer-use / tooling builders (syphrpunk, Mike)</td><td>3</td><td>3</td><td>3</td><td>4</td><td>13</td></tr>
+<tr><td>S4. Framework maintainers &amp; a11y-conscious teams</td><td>3</td><td>2</td><td>3</td><td>5</td><td>13</td></tr>
+</table>
+<p class="note">*For free OSS, “pay/adopt” = adoption time + sponsorship; a commercial layer is a
+later, named decision (D5). Scores are agent inference, no interviews yet.</p>
+<p><strong>Beachhead = S1, absurdly specific:</strong> “the solo developer shipping an iced or
+egui desktop app to real end users, who today tests by hand and fears pixel regressions across
+Windows/macOS.” First reference customer: <strong>Sketch-Rust</strong> — a shipping product with
+end users and a named open pain (E3, E6). S2 is a distribution channel, not proof of value;
+S1 first, S2/S3/S4 follow by referral.</p>
+
+<h2>5. Value proposition (S1)</h2>
+<div class="card">
+<ul>
+<li><strong>Who:</strong> solo/small-team Rust desktop devs shipping iced/egui apps to real users.</li>
+<li><strong>Job (JTBD):</strong> “When I change UI code, I want to know I didn't break a flow or a pixel before my users do — without a display server, without sleeps, without a QA team.”</li>
+<li><strong>Before:</strong> manual click-throughs, view-model unit tests that never touch widgets, <code>sleep()</code> hacks, or kittest queries without auto-wait/traces.</li>
+<li><strong>How:</strong> <code>get_by_role/text/label</code> on the real AccessKit tree, event-driven actionability, retry-until-timeout <code>expect</code>, perceptual per-OS baselines + bless, <code>gwtrace</code> scrubber, headless <code>cargo test</code>, one contract across frameworks.</li>
+<li><strong>After:</strong> every PR proves flows + pixels + accessibility; failures arrive as a shareable time-travel trace; releases stop being scary.</li>
+<li><strong>Switching cost:</strong> one dev-dependency + a launcher line.</li>
+</ul>
+</div>
+
+<h2>6. Value curve (0–100, every score an assumption)</h2>
+<table>
+<tr><th>Need (solution-agnostic)</th><th>Guiwright</th><th>kittest/iced_test</th><th>Playwright-on-webview</th><th>Manual</th></tr>
+<tr><td>Know a UI change broke nothing before users see it</td><td>90</td><td>55</td><td>40</td><td>15</td></tr>
+<tr><td>Tests that don't flake (no sleeps)</td><td>90</td><td>45</td><td>70</td><td>10</td></tr>
+<tr><td>See <em>why</em> it failed without local repro</td><td>90</td><td>25</td><td>80</td><td>5</td></tr>
+<tr><td>First green test &lt; 10 min</td><td>75</td><td>60</td><td>50</td><td>90</td></tr>
+<tr><td>One harness across frameworks I use</td><td>90</td><td>20</td><td>15</td><td>30</td></tr>
+<tr><td>Prove the app is accessible</td><td>80</td><td>30</td><td>25</td><td>5</td></tr>
+<tr><td>Low cost / no lock-in</td><td>95</td><td>95</td><td>95</td><td>100</td></tr>
+</table>
+<p>Reading: far ahead on regression confidence, debuggability, cross-framework, a11y; parity on
+price; deliberately <em>not</em> competing on web/mobile breadth. Must-fix: “first green &lt;
+10 min” is the conversion gate — currently broken by non-publication.</p>
+
+<h2>7. Growth loop (primary)</h2>
+<p><strong>Usage loop — the trace is the billboard.</strong> Trigger: a CI failure or PR.
+Artifact: <code>gwtrace</code> scrubber HTML + the GitHub Action's screenshot-diff PR comment.
+Consumer: a teammate/reviewer opens the trace, sees the value, adds Guiwright to <em>their</em>
+repo. Cycle: per PR. Coefficient to measure: traces opened by non-authors → new adopters.
+First test: Sketch-Rust's PR comments — do collaborators open the traces?</p>
+
+<h2>8. Recommendation &amp; roadmap (three releases)</h2>
+<p><strong>Ship the 1.0 that exists, win S1 with Sketch-Rust as design partner, then expose
+the agent surface.</strong> Deliberately out: billing/SaaS, new adapters until a conformance
+kit exists, mobile, fuzz-at-scale.</p>
+<table>
+<tr><th>Release</th><th>Contents</th><th>Acceptance</th></tr>
+<tr><td><strong>R1 “It exists”</strong></td><td><code>just release-prep</code> → <code>release-tag</code>; publish 19 crates topo-ordered + <code>@guiwright/gwp</code>; GitHub Release v1.0.0; MSRV 1.95 declared everywhere; semver-checks gate (already in CI); flip CI <code>package</code> job off <code>--no-verify</code> after first publish; publish the composite Action to the Marketplace</td><td>A fresh project runs <code>cargo add guiwright-kit --dev</code> + <code>cargo test</code> green; <code>npm i @guiwright/gwp</code> works; Release page live</td></tr>
+<tr><td><strong>R2 “First real user”</strong></td><td>Sketch-Rust suite PR (iced harness + flows + one baseline + audit); eframe/iced recipes (<code>docs/recipes.md</code>); this proposal + Pages landing; case study; measure time-to-first-green on a fresh machine</td><td>One real external suite merged (or fork-demo if declined); first-green ≤ 10 min; case study published</td></tr>
+<tr><td><strong>R3 “Agent surface + ecosystem”</strong></td><td>MCP server over <code>@guiwright/gwp</code> (agent drives a live app, gets a trace); <code>guiwright fuzz</code> v0 (seeded generation from the live a11y tree, greedy shrink to a minimal <code>gwtest/v1</code>); <code>guiwright-conformance</code> crate (third-party adapters earn tiers); weekly upstream canary cron</td><td>An agent verifies its own GUI edit end-to-end; fuzz shrinks a seeded bug; conformance runs against one non-core adapter</td></tr>
+</table>
+
+<h2>9. Hypotheses</h2>
+<table>
+<tr><th>ID</th><th>Hypothesis</th><th>Status</th></tr>
+<tr><td><strong>H1 (weakest)</strong></td><td>S1 devs adopt within 10 min once installable (rests on E12)</td><td>untested — decisive experiment: publish + outreach, then land one real Sketch-Rust suite within 2 weeks; if none runs, the beachhead is wrong — pivot agent-first (S3)</td></tr>
+<tr><td>H2</td><td>Agent builders want a GUI control surface (MCP)</td><td>untested (E6, E10, E11)</td></tr>
+<tr><td>H3</td><td>Trace artifacts get shared and convert viewers</td><td>untested</td></tr>
+<tr><td>H4</td><td>Starter/template distribution compounds</td><td>untested (E5)</td></tr>
+<tr><td>H5</td><td>The a11y audit is a distinct hook</td><td>untested (E4)</td></tr>
+</table>
+
+<h2>10. Open decisions</h2>
+<ul>
+<li><strong>D1 MSRV:</strong> <em>decided</em> — declare 1.95 everywhere (workspace <code>rust-version</code> is the truth; CI tests 1.95). Supporting 1.85 was the rejected alternative (~8–20h, risky).</li>
+<li><strong>D2 npm name:</strong> publish <code>@guiwright/gwp</code> as-is (needs the npm org/scope); reserve unscoped <code>guiwright</code> later.</li>
+<li><strong>D3 First design partner:</strong> Sketch-Rust (beachhead proof); JhonMA82's starter is the second move (distribution).</li>
+<li><strong>D4 MCP:</strong> after R1 publication — it needs installable crates. (Server code may land in-tree first; publishing waits for R1.)</li>
+<li><strong>D5 Commercial:</strong> none now (free OSS). Revisit trigger: teams asking for shared baseline storage / CI dashboard.</li>
+<li><strong>D6 Landing:</strong> GitHub Pages from <code>docs/index.html</code> in R2; full docs site later.</li>
+</ul>
+
+<h2>11. What to measure</h2>
+<p>Time-to-first-green-test (target ≤ 10 min); crates.io/npm weekly downloads; Action adopters;
+traces opened by non-authors (H3); generated projects retaining Guiwright (H4); and the only
+conversion that matters right now: <strong>4 stars → 4 conversations → 2 real suites → 2 case
+studies.</strong></p>
+
+<footer>Reply to <a href="https://github.com/elcoosp/guiwright">elcoosp/guiwright</a> ·
+Companion drafts: <code>docs/product/outreach.md</code> ·
+Engineering gaps: <code>docs/prod-ready.md</code></footer>
+</main>
+</body>
+</html>
