@@ -2164,6 +2164,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "guiwright-conformance"
+version = "1.0.0"
+dependencies = [
+ "accesskit 0.25.2",
+ "guiwright-core",
+ "guiwright-driver",
+]
+
+[[package]]
 name = "guiwright-core"
 version = "1.0.0"
 dependencies = [

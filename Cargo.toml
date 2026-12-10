@@ -22,6 +22,7 @@ members = [
     "crates/guiwright-adapter-floem",
     "crates/guiwright-adapter-gpui",
     "crates/guiwright-cli",
+    "crates/guiwright-conformance",
 ]
 
 [workspace.package]

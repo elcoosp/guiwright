@@ -17,7 +17,7 @@ version := `sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1`
 # graph at m79): core/macros/shot are the internal roots; kit and bench
 # close the graph. The CI workflow's publish-dry-run step carries the
 # same list — keep both in sync.
-topo := "guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-viewer guiwright-cli guiwright-kit guiwright-bench"
+topo := "guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-conformance guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-viewer guiwright-cli guiwright-kit guiwright-bench"
 
 # Strict crates.io metadata gate: every crate carries description,
 # license, repository, keywords and categories (direct or workspace-
@@ -40,7 +40,7 @@ check-metadata:
         echo "metadata gate: FAILED"
         exit 1
     fi
-    echo "metadata gate: all 18 crates carry description/license/repository/keywords/categories"
+    echo "metadata gate: all 19 crates carry description/license/repository/keywords/categories"
 
 # Bump the workspace version and every internal version reference in
 # one pass ([workspace.package] + the workspace.dependencies table +
@@ -98,8 +98,8 @@ changelog:
 # The publishability proof: cargo publish --dry-run across the whole
 # workspace — verification ON. The packaged family re-resolves against
 # the LOCAL members, so this proves packaging, metadata and the version
-# graph for all 18 crates in dependency order (core → macros → shot →
-# inspect → proto → trace → driver → adapters → viewer → cli → kit →
+# graph for all 19 crates in dependency order (core → macros → shot →
+# inspect → proto → trace → driver → conformance → adapters → viewer → cli → kit →
 # bench) before any tag is pushed. Per-crate dry-runs against the
 # crates.io index only resolve once the rc.1 family's first publish
 # lands; --allow-dirty because release-prep runs on the working tree
@@ -108,10 +108,10 @@ publish-dry-run:
     #!/bin/sh
     set -eu
     cargo publish --workspace --dry-run --allow-dirty --locked
-    echo "publish dry-run: all 18 workspace crates packaged and verified"
+    echo "publish dry-run: all 19 workspace crates packaged and verified"
 
 # The full local pre-tag gate — one atomic, idempotent command: metadata
-# strictness, the changelog cut, the topo-sorted publish dry-run (all 18
+# strictness, the changelog cut, the topo-sorted publish dry-run (all 19
 # crates, verification ON) and the TypeScript client's build + publish
 # dry-run, ending in a READY FOR TAG verdict. Atomicity: the bump (when a
 # new version is requested) and the changelog cut are the only steps that
@@ -156,7 +156,7 @@ release-prep new_version="":
     fi
     rm -rf "$work"
     version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-    echo "READY FOR TAG: v${version} — changelog cut, 18 crates publish-verified, TS client pack-verified"
+    echo "READY FOR TAG: v${version} — changelog cut, 19 crates publish-verified, TS client pack-verified"
 
 # Cut and push the release tag (the §18 trigger): the Release workflow
 # runs on `refs/tags/v*.*.*` and its real publish steps (the topo-ordered
@@ -193,4 +193,4 @@ release-tag expected_version="1.0.0":
     fi
     git tag -a "$tag" -m "guiwright {{expected_version}}"
     git push origin "$tag"
-    echo "PUBLISHED TRIGGER: $tag pushed — Release workflow now publishes 18 crates to crates.io, the TS client to npm, and cuts the GitHub Release"
+    echo "PUBLISHED TRIGGER: $tag pushed — Release workflow now publishes 19 crates to crates.io, the TS client to npm, and cuts the GitHub Release"

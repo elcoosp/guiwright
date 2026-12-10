@@ -1,0 +1,22 @@
+[package]
+name = "guiwright-conformance"
+description = "Conformance checks any FrameworkAdapter can run to earn its tier: dump-driven probes over a real Session (metadata, tree, resolve, strict mode, describe, click, screenshot, clock)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+guiwright-core.workspace = true
+guiwright-driver.workspace = true
+accesskit.workspace = true
+
+[dev-dependencies]
+guiwright-core.workspace = true
+guiwright-driver.workspace = true
+
+[lints]
+workspace = true

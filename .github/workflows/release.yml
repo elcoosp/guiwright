@@ -49,7 +49,7 @@ jobs:
       # The publishability gate: cargo publish --dry-run across the whole
       # workspace, verification ON. The packaged family re-resolves
       # against the LOCAL members, so this proves packaging, metadata and
-      # the version graph for all 18 crates in dependency order before
+      # the version graph for all 19 crates in dependency order before
       # any release artifact is cut. (Per-crate dry-runs against the
       # crates.io index only resolve once the family's first publish
       # lands; the real token-driven publish below walks the same order
@@ -90,7 +90,7 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
-          for crate in guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-viewer guiwright-cli guiwright-kit guiwright-bench; do
+          for crate in guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-conformance guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-viewer guiwright-cli guiwright-kit guiwright-bench; do
             echo "publishing $crate"
             cargo publish -p "$crate" --locked
           done

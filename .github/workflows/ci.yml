@@ -265,7 +265,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --locked
 
-  # Semver gate: make the §18 promise mechanical across the 18 crates + wire
+  # Semver gate: make the §18 promise mechanical across the 19 crates + wire
   # schema + npm client. Compares against the latest release tag (override the
   # baseline rev for a pre-1.0 history). A new crate with no baseline passes.
   semver-checks:
