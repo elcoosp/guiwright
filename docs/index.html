@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guiwright — Playwright-style GUI testing for Rust</title>
+<meta name="description" content="Headless locators, event-driven auto-wait and perceptual screenshot diffs for egui, iced, Masonry, Freya, Slint, Floem and GPUI apps — resolved against the real AccessKit tree.">
+<style>
+  :root { color-scheme: light dark; --fg:#1c1e21; --muted:#5b6470; --accent:#2563eb; --card:#f4f6f9; --border:#dfe3ea; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e6e9ee; --muted:#9aa3ae; --card:#171b21; --border:#2a313b; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--fg); }
+  main { max-width: 880px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  header { text-align:center; margin-bottom:2.5rem; }
+  header img { width:260px; max-width:60vw; }
+  h1 { font-size:1.9rem; line-height:1.25; margin:.75rem 0 .5rem; }
+  .tagline { color:var(--muted); max-width:640px; margin:0 auto; }
+  .badges { margin:1rem 0; display:flex; gap:.4rem; justify-content:center; flex-wrap:wrap; }
+  .badges img { height:20px; }
+  h2 { margin-top:2.5rem; font-size:1.3rem; }
+  pre { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1rem; overflow-x:auto; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:.9em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:1rem; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:1rem; }
+  .card h3 { margin:.2rem 0 .4rem; font-size:1rem; }
+  .card p { margin:0; color:var(--muted); font-size:.92rem; }
+  a { color:var(--accent); }
+  footer { margin-top:3rem; color:var(--muted); font-size:.9rem; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="logo.png" alt="Guiwright logo">
+    <h1>Playwright-style GUI testing for Rust</h1>
+    <p class="tagline">Guiwright resolves <code>get_by_*</code> locators against each
+    framework's actual accessibility tree, sends input through its real pipeline, and
+    waits on tree diffs — never sleeps. Test egui, Masonry/Xilem, iced, Freya, Slint,
+    Floem, or GPUI apps headlessly, in-process, or over a socket.</p>
+    <p class="badges">
+      <a href="https://crates.io/crates/guiwright-kit"><img src="https://img.shields.io/crates/v/guiwright-kit?style=flat-square" alt="crates.io version"></a>
+      <a href="https://docs.rs/guiwright-kit"><img src="https://img.shields.io/docsrs/guiwright-kit?style=flat-square" alt="docs.rs"></a>
+      <img src="https://img.shields.io/badge/MSRV-1.95-blue?style=flat-square" alt="MSRV 1.95">
+      <img src="https://img.shields.io/badge/unsafe-forbidden-success?style=flat-square" alt="unsafe forbidden">
+      <a href="https://www.npmjs.com/package/@guiwright/gwp"><img src="https://img.shields.io/npm/v/%40guiwright%2Fgwp?style=flat-square" alt="npm version"></a>
+    </p>
+  </header>
+
+  <h2>Quickstart</h2>
+  <p>Requires Rust 1.95+ (edition 2024). Tests run headless in your process — no display server, no window.</p>
+  <pre><code>[dev-dependencies]
+guiwright-kit = "1"</code></pre>
+  <pre><code>use guiwright_kit::accesskit::Role;
+use guiwright_kit::{App, expect};
+
+#[guiwright_kit::test]
+fn login_flow(app: &amp;mut App) -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    app.get_by_role(Role::Button, "Save").click()?;
+    expect(app.get_by_text("Welcome, Ada")).to_be_visible()?;
+    Ok(())
+}</code></pre>
+  <pre><code>cargo test</code></pre>
+  <p><code>accesskit</code> is re-exported from the kit, so there is one <code>Role</code>
+  type across the whole test. For a real app, hand the macro a launcher:
+  <code>#[guiwright_kit::test(app = App::launch("my_app", adapter))]</code>.</p>
+
+  <h2>Why Guiwright</h2>
+  <div class="grid">
+    <div class="card"><h3>Event-driven auto-wait</h3><p>Actions gate on attached / visible / stable / enabled / receives-events checks, woken by tree diffs and frame boundaries. No polling, no sleeps.</p></div>
+    <div class="card"><h3>One contract, seven frameworks</h3><p>egui, Masonry, iced, Freya, Slint, Floem, GPUI — one <code>FrameworkAdapter</code> seam, in-process or over UDS / TCP / WebSocket.</p></div>
+    <div class="card"><h3>Perceptual screenshots</h3><p>Weighted YIQ pixel diffs with per-OS baselines and a bless flow, driven from the same harness as your flow tests.</p></div>
+    <div class="card"><h3>Time-travel traces</h3><p><code>gwtrace/v1</code> archives render into a self-contained scrubber HTML with ghost input replay — send the failure, not a repro.</p></div>
+    <div class="card"><h3>Accessibility audits</h3><p>Every test already resolves against the real AccessKit tree; <code>expect_app().to_be_accessible()</code> turns that into an audit.</p></div>
+    <div class="card"><h3>Safe and lean</h3><p><code>unsafe</code> is forbidden workspace-wide; the framework-agnostic core depends only on accesskit, thiserror, tracing, and regex.</p></div>
+  </div>
+
+  <h2>More</h2>
+  <ul>
+    <li><a href="https://github.com/elcoosp/guiwright">Source &amp; README</a> — full usage, REPL, runner, traces.</li>
+    <li><a href="https://github.com/elcoosp/guiwright/blob/main/docs/architecture.md">Architecture</a> — the adapter contract, GWP wire format, and design decisions.</li>
+    <li><a href="product/proposal.html">Product proposal</a> — who Guiwright is for and where it goes next.</li>
+    <li>TypeScript client: <code>npm i @guiwright/gwp</code> — the GWP protocol client, plus an MCP server for agents (<code>guiwright-mcp</code>).</li>
+  </ul>
+
+  <footer>Guiwright is free and open source (MIT OR Apache-2.0).</footer>
+</main>
+</body>
+</html>
