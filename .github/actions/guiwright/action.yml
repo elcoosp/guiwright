@@ -6,9 +6,9 @@ description: >-
 
 inputs:
   toolchain:
-    description: "Rust toolchain (default: the repo's MSRV, 1.85)."
+    description: "Rust toolchain (default: the repo's MSRV, 1.95)."
     required: false
-    default: "1.85"
+    default: "1.95"
   command:
     description: The test command to run.
     required: false

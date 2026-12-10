@@ -2,14 +2,14 @@
   <img src="https://cdn.jsdelivr.net/gh/elcoosp/guiwright@main/docs/logo.png" alt="Guiwright Logo" width="300"/>
   <p>
     <strong>Playwright-style GUI testing for Rust, grounded in the real AccessKit tree.</strong><br/>
-    Guiwright resolves <code>get_by_*</code> locators against each framework’s actual accessibility tree, sends input through its real pipeline, and waits on tree diffs—never sleeps. Use it to test egui, Masonry/Xilem, iced, Freya, Slint, Floem, or GPUI apps headlessly, in-process, or over a socket. The core is <code>unsafe</code>-free, runs on Rust 1.85+, and ships with perceptual screenshot baselines and replayable <code>gwtrace</code> archives.
+    Guiwright resolves <code>get_by_*</code> locators against each framework’s actual accessibility tree, sends input through its real pipeline, and waits on tree diffs—never sleeps. Use it to test egui, Masonry/Xilem, iced, Freya, Slint, Floem, or GPUI apps headlessly, in-process, or over a socket. The core is <code>unsafe</code>-free, runs on Rust 1.95+, and ships with perceptual screenshot baselines and replayable <code>gwtrace</code> archives.
   </p>
   <p>
     <a href="https://github.com/elcoosp/guiwright/actions"><img src="https://img.shields.io/github/actions/workflow/status/elcoosp/guiwright/ci.yml?style=flat-square&label=build" alt="Build status"/></a>
     <a href="https://crates.io/crates/guiwright-kit"><img src="https://img.shields.io/crates/v/guiwright-kit?style=flat-square" alt="crates.io"/></a>
     <a href="https://docs.rs/guiwright-kit"><img src="https://img.shields.io/docsrs/guiwright-kit?style=flat-square" alt="docs.rs"/></a>
-    <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/MSRV-1.85-blue?style=flat-square" alt="MSRV 1.85"/></a>
-    <a href="https://github.com/elcoosp/guiwright/blob/main/LICENSE"><img src="https://img.shields.io/github/license/elcoosp/guiwright?style=flat-square" alt="License"/></a>
+    <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/MSRV-1.95-blue?style=flat-square" alt="MSRV 1.95"/></a>
+    <a href="https://github.com/elcoosp/guiwright/blob/main/LICENSE-MIT"><img src="https://img.shields.io/github/license/elcoosp/guiwright?style=flat-square" alt="License"/></a>
     <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey?style=flat-square" alt="Platforms"/></a>
     <a href="https://github.com/elcoosp/guiwright"><img src="https://img.shields.io/badge/unsafe-forbidden-success?style=flat-square" alt="unsafe code forbidden"/></a>
   </p>
@@ -25,7 +25,7 @@
 
 ## Quickstart
 
-Requires Rust 1.85+ (edition 2024). Tests run headless in your process—no display server, no window.
+Requires Rust 1.95+ (edition 2024). Tests run headless in your process—no display server, no window.
 
 Add the kit as a dev-dependency:
 

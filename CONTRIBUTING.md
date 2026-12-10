@@ -1,6 +1,6 @@
 # Contributing to Guiwright
 
-Thanks for helping make Rust GUI testing better. Guiwright is a 18-crate
+Thanks for helping make Rust GUI testing better. Guiwright is a 19-crate
 workspace: a framework-agnostic core, per-framework adapters, a wire protocol
 and clients, and the user-facing `guiwright-kit`.
 
@@ -13,7 +13,8 @@ cargo fmt --all -- --check
 cargo doc --workspace --no-deps   # intra-doc links are gated
 ```
 
-- **MSRV is 1.85** (edition 2024). CI tests it; keep new code 1.85-compatible.
+- **MSRV is 1.95** (edition 2024; the workspace `rust-version`, pinned in
+  `Cargo.toml`). CI tests it (`msrv` job); keep new code 1.95-compatible.
 - The core is `unsafe`-free (`#![forbid(unsafe_code)]`); do not introduce `unsafe`.
 - The framework-agnostic core depends only on `accesskit`, `accesskit_consumer`,
   `thiserror`, `tracing`, and `regex`. Do not add a transport or UI dependency to it.
