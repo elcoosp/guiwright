@@ -119,6 +119,11 @@ clippy.cast_possible_truncation = "allow"
 clippy.cast_precision_loss = "allow"
 clippy.missing_errors_doc = "allow"
 clippy.missing_panics_doc = "allow"
+# Same carve-out as the main workspace table: `as_chunks` (stable since
+# 1.77) is the idiomatic replacement for `chunks_exact(N)` with a
+# constant N, but the const-chunk form reads more naturally in the
+# pixel-compositing path (`composite_over`); allow both.
+clippy.chunks_exact_to_as_chunks = "allow"
 
 [profile.bench]
 debug = true
