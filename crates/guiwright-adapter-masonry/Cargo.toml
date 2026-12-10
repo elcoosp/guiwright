@@ -16,7 +16,7 @@ accesskit.workspace = true
 # masonry pins the previous accesskit major; the adapter normalizes both
 # dialects (see src/normalize.rs) and reads the harness consumer tree from
 # the matching consumer version.
-accesskit_consumer = "0.31.0"
+accesskit_consumer = "0.39.2"
 masonry_core.workspace = true
 masonry_testing.workspace = true
 twox-hash.workspace = true
@@ -25,7 +25,7 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-masonry = "0.4.0"
+masonry = "0.5.0"
 # The m85 video validation drives the kit App's §10 surface over the real
 # vello_cpu pixels (framework-free members, dev-only).
 guiwright-kit.workspace = true

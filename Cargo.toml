@@ -40,9 +40,9 @@ accesskit = "0.25.2"
 accesskit_consumer = "0.39.2"
 
 # Framework adapters (latest stable on crates.io, researched 2026-11-06)
-egui = "0.37.0"
-masonry_core = "0.4.0"
-masonry_testing = "0.4.0"
+egui = "0.38.0"
+masonry_core = "0.5.0"
+masonry_testing = "0.5.0"
 
 # Protocol / codec
 serde = { version = "1.0.229", features = ["derive"] }
