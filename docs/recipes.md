@@ -1,6 +1,6 @@
 # Recipes — eframe and iced
 
-The two beachhead on-ramps (docs/product/proposal.html §4): the smoothest path for an
+The two beachhead on-ramps: the smoothest path for an
 egui/eframe app and for an iced app. Both snippets mirror code that compiles and runs in
 this repo — the egui one is `crates/guiwright-adapter-egui/tests/todo_e2e.rs`; the iced one
 is `crates/guiwright-adapter-iced/tests/iced_embedded.rs` +

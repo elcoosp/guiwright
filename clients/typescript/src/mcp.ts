@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * `guiwright-mcp` — the MCP server over `@guiwright/gwp` (proposal R3,
- * docs/product/proposal.html §8): an agent-facing surface over the same
+ * `guiwright-mcp` — the MCP server over `@guiwright/gwp` (proposal
+ * R3): an agent-facing surface over the same
  * GWP session a human drives from the REPL or a TS suite. One MCP
  * server, one GWP connection, zero dependencies (JSON-RPC 2.0 over
  * stdio, newline-delimited — the MCP stdio transport).

@@ -1,4 +1,4 @@
-//! `guiwright fuzz` v0 (proposal R3, docs/product/proposal.html §8):
+//! `guiwright fuzz` v0 (proposal R3):
 //! seeded action-sequence generation from the live a11y tree, replayed
 //! through the own runner, with greedy shrink to a minimal `gwtest/v1`
 //! spec. The facts it rides already shipped: the tree dump (M11) names
