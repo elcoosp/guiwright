@@ -28,3 +28,7 @@ target/guiwright/
 ship.toml
 .github/pr-body.md
 docs/launch.md
+
+# Local-only product records (proposal, outreach drafts): kept in the
+# working tree for reference, never in version control or history.
+docs/product/
