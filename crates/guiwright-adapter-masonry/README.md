@@ -20,4 +20,4 @@ The repo's `crates/guiwright-adapter-masonry/tests/masonry_embedded.rs` is a com
 - Documentation: <https://docs.rs/guiwright-adapter-masonry>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

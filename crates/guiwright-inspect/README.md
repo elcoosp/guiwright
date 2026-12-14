@@ -11,4 +11,4 @@ cargo add guiwright-inspect
 - Documentation: <https://docs.rs/guiwright-inspect>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

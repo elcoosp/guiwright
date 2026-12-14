@@ -11,4 +11,4 @@ cargo add guiwright-macros
 - Documentation: <https://docs.rs/guiwright-macros>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

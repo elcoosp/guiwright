@@ -13,4 +13,4 @@ Its only dependencies are `accesskit`, `accesskit_consumer`, `thiserror`, `traci
 - Documentation: <https://docs.rs/guiwright-core>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

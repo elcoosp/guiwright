@@ -22,4 +22,4 @@ A complete runnable example lives in the repo at `crates/guiwright-adapter-egui/
 - Documentation: <https://docs.rs/guiwright-adapter-egui>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

@@ -13,8 +13,8 @@ cargo fmt --all -- --check
 cargo doc --workspace --no-deps   # intra-doc links are gated
 ```
 
-- **MSRV is 1.95** (edition 2024; the workspace `rust-version`, pinned in
-  `Cargo.toml`). CI tests it (`msrv` job); keep new code 1.95-compatible.
+- **MSRV is 1.100** (edition 2024; the workspace `rust-version`, pinned in
+  `Cargo.toml`). CI tests it (`msrv` job); keep new code 1.100-compatible.
 - The core is `unsafe`-free (`#![forbid(unsafe_code)]`); do not introduce `unsafe`.
 - The framework-agnostic core depends only on `accesskit`, `accesskit_consumer`,
   `thiserror`, `tracing`, and `regex`. Do not add a transport or UI dependency to it.

@@ -252,14 +252,14 @@ jobs:
       # index (the post-publish flip the TODO here used to mark).
       - run: cargo package --workspace --locked
 
-  # MSRV gate (§18 advertises 1.95+; egui/masonry/wgpu pin the floor — test it, don't just claim it).
+  # MSRV gate (§18 advertises 1.100+; egui/masonry/wgpu pin the floor — test it, don't just claim it).
   msrv:
-    name: MSRV (1.95)
+    name: MSRV (1.100)
     needs: fmt
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.95
+      - uses: dtolnay/rust-toolchain@1.100
       - uses: Swatinem/rust-cache@v2
       - run: cargo check --workspace --locked
 

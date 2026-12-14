@@ -9,4 +9,4 @@ cargo add guiwright-adapter-gpui --dev
 - Documentation: <https://docs.rs/guiwright-adapter-gpui>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

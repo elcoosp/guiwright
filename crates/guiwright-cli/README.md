@@ -19,4 +19,4 @@ The same crate is also a library if you embed the runner/REPL in your own toolin
 - Documentation: <https://docs.rs/guiwright-cli>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

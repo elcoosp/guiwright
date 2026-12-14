@@ -12,4 +12,4 @@ cargo run --release -p guiwright-bench --bin check_budgets
 - Documentation: <https://docs.rs/guiwright-bench>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

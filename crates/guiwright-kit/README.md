@@ -25,4 +25,4 @@ fn login_flow(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 - Documentation: <https://docs.rs/guiwright-kit>
 - Repository & full guide: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.

@@ -18,4 +18,4 @@ A full runnable walkthrough lives in the repo at `crates/guiwright-adapter-iced/
 - Documentation: <https://docs.rs/guiwright-adapter-iced>
 - Repository: <https://github.com/elcoosp/guiwright>
 
-Licensed MIT OR Apache-2.0. MSRV 1.95.
+Licensed MIT OR Apache-2.0. MSRV 1.100.
