@@ -14,10 +14,14 @@ default:
 version := `sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1`
 
 # The publish order, verified against `cargo metadata` (the dependency
-# graph at m79): core/macros/shot are the internal roots; kit and bench
-# close the graph. The CI workflow's publish-dry-run step carries the
-# same list — keep both in sync.
-topo := "guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-conformance guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-viewer guiwright-cli guiwright-kit guiwright-bench"
+# graph at m79): core/macros/shot are the internal roots; viewer, cli
+# and kit publish BEFORE the adapters because the adapters carry kit
+# and cli as dev-dependencies and `cargo publish` verification resolves
+# dev-deps against the index (learned at the 1.0.0 publish: egui failed
+# with "no matching package named guiwright-cli" mid-order); bench
+# closes the graph. The CI workflow's publish loop carries the same
+# list — keep both in sync.
+topo := "guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-conformance guiwright-viewer guiwright-cli guiwright-kit guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-bench"
 
 # Strict crates.io metadata gate: every crate carries description,
 # license, repository, keywords and categories (direct or workspace-
