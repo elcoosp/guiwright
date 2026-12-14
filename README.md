@@ -34,8 +34,6 @@ Add the kit as a dev-dependency:
 guiwright-kit = "1"
 ```
 
-> Pre-publish (or to track `main`): `guiwright-kit = { git = "https://github.com/elcoosp/guiwright" }`.
-
 Write a test against the built-in fixture (a "Save" button, a "Welcome, Ada" label, and an "Email" input):
 
 ```rust

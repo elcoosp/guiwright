@@ -247,12 +247,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # --no-verify: internal path deps aren't on crates.io yet, so a
-      # verifying package cannot resolve them. TODO(post-publish): once the
-      # 1.0.0 family is on crates.io, drop --no-verify so the packaged crates
-      # verify against the real index (retiring the "internal deps aren't
-      # published" carve-out). Correctness is gated by the test job meanwhile.
-      - run: cargo package --workspace --locked --no-verify
+      # Verification ON since the 1.0.0 family landed on crates.io:
+      # packaged crates resolve their internal deps against the real
+      # index (the post-publish flip the TODO here used to mark).
+      - run: cargo package --workspace --locked
 
   # MSRV gate (§18 advertises 1.95+; egui/masonry/wgpu pin the floor — test it, don't just claim it).
   msrv:
@@ -278,12 +276,7 @@ jobs:
           fetch-depth: 0
       - uses: obi1kenobi/cargo-semver-checks-action@v2
         with:
-          baseline-rev: ${{ vars.SEMVER_BASELINE_REV || 'v0.2.0' }}
-          # guiwright-conformance joined the workspace after v0.2.0, so
-          # it has no baseline manifest to compare against — the action
-          # errors instead of skipping it. Exclude it until the baseline
-          # moves to v1.0.0 (then this exclusion can go).
-          exclude: guiwright-conformance
+          baseline-rev: ${{ vars.SEMVER_BASELINE_REV || 'v1.0.0' }}
 
   # Dependency hygiene: advisories + license/ban/supply-chain policy.
   deny:
