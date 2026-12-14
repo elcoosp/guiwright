@@ -184,7 +184,7 @@ cargo generate elcoosp/guiwright
 ## Status
 
 > [!NOTE]
-> Stable at 1.0.0, published on crates.io (19 crates in lockstep) and npm (`@guiwright/gwp`). CI runs the full suite on Linux, macOS, and Windows, plus feature-gated legs for the iced and Freya harnesses and runtime jobs for the Slint/Floem/GPUI glue workspaces. The core is `unsafe`-free and depends only on `accesskit`, `accesskit_consumer`, `thiserror`, `tracing`, and `regex`. See the [adapter tiers](docs/architecture.md) for per-framework coverage.
+> Stable at 1.0.1, published on crates.io (19 crates in lockstep) and npm (`@guiwright/gwp`). CI runs the full suite on Linux, macOS, and Windows, plus feature-gated legs for the iced and Freya harnesses and runtime jobs for the Slint/Floem/GPUI glue workspaces. The core is `unsafe`-free and depends only on `accesskit`, `accesskit_consumer`, `thiserror`, `tracing`, and `regex`. See the [adapter tiers](docs/architecture.md) for per-framework coverage.
 
 ## Learn more
 

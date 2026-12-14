@@ -24,7 +24,7 @@ guiwright-proto.workspace = true
 tokio = { workspace = true, features = ["rt", "rt-multi-thread"] }
 guiwright-shot.workspace = true
 guiwright-trace.workspace = true
-guiwright-macros = { path = "../guiwright-macros", version = "1.0.0" }
+guiwright-macros = { path = "../guiwright-macros", version = "1.0.1" }
 guiwright-inspect.workspace = true
 guiwright-viewer.workspace = true
 accesskit.workspace = true
