@@ -570,8 +570,7 @@ impl TreeService {
                 .test_ids
                 .get(id)
                 .copied()
-                .map(|k| vec![k])
-                .unwrap_or_default()),
+                .map_or_else(Vec::default, |k| vec![k])),
             Selector::Value(m) => Ok(self.value_candidates(m)),
             Selector::All(chain) => self.all_candidates(chain),
             Selector::Filter {
@@ -797,13 +796,11 @@ impl TreeService {
                 Nth::Last => ordered
                     .into_iter()
                     .next_back()
-                    .map(|r| vec![r])
-                    .unwrap_or_default(),
+                    .map_or_else(Vec::default, |r| vec![r]),
                 Nth::Index(i) => ordered
                     .into_iter()
                     .nth(*i)
-                    .map(|r| vec![r])
-                    .unwrap_or_default(),
+                    .map_or_else(Vec::default, |r| vec![r]),
             };
         }
         Ok(candidates.into_iter().map(|r| r.key).collect())

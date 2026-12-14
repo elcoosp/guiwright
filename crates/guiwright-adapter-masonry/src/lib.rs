@@ -193,7 +193,15 @@ impl<W: Widget> MasonryAdapter<W> {
         // (§11: CI provisions lavapipe for real pixels).
         let mut pixels_hash = 0u64;
         let mut harness = std::panic::AssertUnwindSafe(&mut self.harness);
-        if let Ok(img) = std::panic::catch_unwind(move || harness.render()) {
+        // Masonry 0.5 note: on a GPU-less Windows host `render()` no
+        // longer panics — it returns a zero-size image. Treat that as
+        // the no-device case (honest Unsupported), never as real pixels:
+        // an empty frame would poison downstream consumers (video
+        // archives of 0-byte frames).
+        if let Some(img) = std::panic::catch_unwind(move || harness.render())
+            .ok()
+            .filter(|img| img.width() > 0 && img.height() > 0)
+        {
             self.gpu_available = true;
             self.pixel_size = (img.width(), img.height());
             pixels_hash = {
