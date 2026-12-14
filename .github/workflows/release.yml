@@ -110,11 +110,23 @@ jobs:
               echo "already published: $crate $version — skipping"
               continue
             fi
-            for attempt in 1 2 3 4 5 6 7 8; do
+            for attempt in $(seq 1 20); do
               echo "publishing $crate (attempt $attempt)"
-              if cargo publish -p "$crate" --locked; then break; fi
-              if [ "$attempt" = "8" ]; then echo "publishing $crate failed after 8 attempts"; exit 1; fi
-              echo "backing off 70s (crates.io rate limit)"; sleep 70
+              out=$(cargo publish -p "$crate" --locked 2>&1) && { echo "$out"; break; }
+              echo "$out"
+              if [ "$attempt" = "20" ]; then echo "publishing $crate failed after 20 attempts"; exit 1; fi
+              # crates.io names an explicit retry-after time in its 429
+              # ("try again after Mon, 14 Dec 2026 11:31:21 GMT") — sleep
+              # until then when present (a fixed 70s backoff can burn all
+              # attempts inside one window, as kit's 8 did at 1.0.0).
+              sleep_s=70
+              retry_ts=$(echo "$out" | sed -n 's/.*try again after \([A-Z][a-z][a-z], [0-9][0-9] [A-Z][a-z][a-z] [0-9][0-9][0-9][0-9] [0-9:]*\) GMT.*/\1/p' | head -1)
+              if [ -n "$retry_ts" ]; then
+                target=$(date -d "$retry_ts GMT" +%s 2>/dev/null || echo 0)
+                now=$(date +%s)
+                if [ "$target" -gt "$now" ]; then sleep_s=$((target - now + 10)); fi
+              fi
+              echo "backing off ${sleep_s}s (crates.io rate limit)"; sleep "$sleep_s"
             done
           done
 
