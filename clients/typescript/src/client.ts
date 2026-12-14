@@ -198,7 +198,10 @@ export class GwpClient {
     await onceEvent(ws, "open");
     const client = GwpClient.over({
       write: (bytes) => {
-        ws.send(bytes);
+        // `new Uint8Array(typedarray)` copies into a fresh
+        // Uint8Array<ArrayBuffer> — the @types/node 26 WebSocket send
+        // signature rejects the wider Uint8Array<ArrayBufferLike>.
+        ws.send(new Uint8Array(bytes));
       },
       close: () =>
         new Promise((resolve) => {

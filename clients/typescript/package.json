@@ -56,8 +56,8 @@
     "automation"
   ],
   "devDependencies": {
-    "@types/node": "^22",
-    "typescript": "^5.7"
+    "@types/node": "^26",
+    "typescript": "^7.0"
   },
   "prepublishOnly": "npm run build"
 }
