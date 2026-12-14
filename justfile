@@ -54,10 +54,17 @@ check-metadata:
 bump new_version:
     #!/bin/sh
     set -eu
-    sed -i "s/^version = \".*\"/version = \"{{new_version}}\"/" Cargo.toml
-    sed -i "s/version = \"{{version}}\" }/version = \"{{new_version}}\" }/g" Cargo.toml
-    sed -i "s/guiwright-macros = { path = \"..\/guiwright-macros\", version = \"{{version}}\" }/guiwright-macros = { path = \"..\/guiwright-macros\", version = \"{{new_version}}\" }/" crates/guiwright-kit/Cargo.toml
-    sed -i "s/^  \"version\": \".*\"/  \"version\": \"{{new_version}}\"/" clients/typescript/package.json
+    # Portable in-place sed: `sed -i.bak` + rm works on both GNU sed
+    # (Linux/CI) and BSD sed (macOS), whose bare `sed -i "s/.."/` eats
+    # the script as the backup-extension argument and fails.
+    sed -i.bak "s/^version = \".*\"/version = \"{{new_version}}\"/" Cargo.toml && rm -f Cargo.toml.bak
+    sed -i.bak "s/version = \"{{version}}\" }/version = \"{{new_version}}\" }/g" Cargo.toml && rm -f Cargo.toml.bak
+    sed -i.bak "s/guiwright-macros = { path = \"..\/guiwright-macros\", version = \"{{version}}\" }/guiwright-macros = { path = \"..\/guiwright-macros\", version = \"{{new_version}}\" }/" crates/guiwright-kit/Cargo.toml && rm -f crates/guiwright-kit/Cargo.toml.bak
+    sed -i.bak "s/^  \"version\": \".*\"/  \"version\": \"{{new_version}}\"/" clients/typescript/package.json && rm -f clients/typescript/package.json.bak
+    grep -q "^version = \"{{new_version}}\"" Cargo.toml || {
+        echo "workspace version sync failed: Cargo.toml"
+        exit 1
+    }
     grep -q "\"version\": \"{{new_version}}\"" clients/typescript/package.json || {
         echo "ts client version sync failed: clients/typescript/package.json"
         exit 1
