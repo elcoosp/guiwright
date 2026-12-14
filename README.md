@@ -70,6 +70,8 @@ The macro wires per-test artifacts and reports pass/fail. Swap in a real framewo
 - **Perceptual screenshots and traces** — weighted YIQ pixel diffs with per-OS baselines and a bless flow; `gwtrace/v1` archives render into a self-contained scrubber HTML or attach live to a running session.
 - **Safe and lean** — `unsafe` is forbidden workspace-wide; the framework-agnostic core depends only on `accesskit`, `accesskit_consumer`, `thiserror`, `tracing`, and `regex`—no transport or UI stack.
 - **Budgets as CI gates** — Criterion benches plus a `check_budgets` guard fail the build on p95 regressions against `bench/budgets.toml`.
+- **Agent surface** — an MCP server (`guiwright-mcp`, shipped with the `@guiwright/gwp` npm client) lets a coding agent drive a live app, verify its own GUI edits, and collect a trace as proof.
+- **Fuzz + conformance** — `guiwright fuzz` generates seeded action sequences from the live tree and shrinks failures to minimal specs; `guiwright-conformance` lets any third-party adapter run the tier-check battery against itself.
 
 ## How it works
 
@@ -78,7 +80,7 @@ Every framework implements one `FrameworkAdapter` trait whose methods execute on
 ```mermaid
 flowchart LR
   T["Test / kit<br/>App, locators, expect"] --> C["guiwright-core<br/>selector resolution,<br/>actionability, wait"]
-  C --> A["FrameworkAdapter<br/>egui, masonry, iced, freya"]
+  C --> A["FrameworkAdapter<br/>egui, masonry, iced, freya, slint, floem, gpui"]
   A --> U["App under test"]
   A -- "tree diffs and presented frames" --> C
   C --> O["Artifacts<br/>guiwright-shot diffs,<br/>guiwright-trace zips"]
@@ -112,7 +114,7 @@ Locators chain like Playwright's — `app.get_by_role(Role::Dialog, "Settings").
 
 ### Remote sessions and the CLI
 
-Serve an adapter over a Unix socket, then attach the `guiwright` REPL:
+Install the CLI with `cargo install guiwright-cli`, serve an adapter over a Unix socket, then attach the `guiwright` REPL:
 
 ```bash
 GUIWRIGHT_DRIVER=uds:///tmp/app.gwp ./my-app &
@@ -153,10 +155,36 @@ Scaffold a new project with the template:
 cargo generate elcoosp/guiwright
 ```
 
+## Crates
+
+19 crates, published in lockstep on crates.io (the TypeScript client ships as `@guiwright/gwp` on npm). Most users only touch `guiwright-kit` plus one adapter:
+
+| Crate | Role |
+|---|---|
+| [`guiwright-kit`](https://crates.io/crates/guiwright-kit) | The user-facing API: `App`, locators, `#[test]`, `expect` |
+| [`guiwright-core`](https://crates.io/crates/guiwright-core) | Selectors, actionability, and the auto-wait engine |
+| [`guiwright-driver`](https://crates.io/crates/guiwright-driver) | The `FrameworkAdapter` trait, `Session`, and the GWP server |
+| [`guiwright-proto`](https://crates.io/crates/guiwright-proto) | The GWP wire protocol (postcard codec, framing, transports) |
+| [`guiwright-macros`](https://crates.io/crates/guiwright-macros) | The `#[guiwright_kit::test]` proc macro |
+| [`guiwright-shot`](https://crates.io/crates/guiwright-shot) | Perceptual (YIQ) screenshot diffs and baselines |
+| [`guiwright-trace`](https://crates.io/crates/guiwright-trace) | The `gwtrace/v1` recorder |
+| [`guiwright-viewer`](https://crates.io/crates/guiwright-viewer) | Trace scrubber HTML |
+| [`guiwright-inspect`](https://crates.io/crates/guiwright-inspect) | Codegen recorder and overlay plans |
+| [`guiwright-cli`](https://crates.io/crates/guiwright-cli) | The `guiwright` binary: repl, test, codegen, fuzz, show-trace |
+| [`guiwright-conformance`](https://crates.io/crates/guiwright-conformance) | Tier checks any adapter can run against itself |
+| [`guiwright-bench`](https://crates.io/crates/guiwright-bench) | Criterion suites and CI perf-budget guards |
+| [`guiwright-adapter-egui`](https://crates.io/crates/guiwright-adapter-egui) | egui adapter (embedded, AccessKit-native) |
+| [`guiwright-adapter-masonry`](https://crates.io/crates/guiwright-adapter-masonry) | Masonry/Xilem adapter (embedded, windowless) |
+| [`guiwright-adapter-iced`](https://crates.io/crates/guiwright-adapter-iced) | iced adapter (`iced` feature: emulator harness) |
+| [`guiwright-adapter-freya`](https://crates.io/crates/guiwright-adapter-freya) | Freya adapter (`freya` feature: TestingRunner glue) |
+| [`guiwright-adapter-slint`](https://crates.io/crates/guiwright-adapter-slint) | Slint adapter engine (harness glue in `glue/slint`) |
+| [`guiwright-adapter-floem`](https://crates.io/crates/guiwright-adapter-floem) | Floem adapter engine (glue downstream, by design) |
+| [`guiwright-adapter-gpui`](https://crates.io/crates/guiwright-adapter-gpui) | GPUI adapter engine (glue downstream, by design) |
+
 ## Status
 
 > [!NOTE]
-> Stable at 1.0.0. CI tests egui and Masonry adapters on Linux, macOS, and Windows; iced and Freya run in feature-gated test jobs. Slint, Floem, and GPUI have documented build constraints. The core is `unsafe`-free and depends only on `accesskit`, `accesskit_consumer`, `thiserror`, `tracing`, and `regex`. See the [adapter tiers](docs/architecture.md) for per-framework coverage.
+> Stable at 1.0.0, published on crates.io (19 crates in lockstep) and npm (`@guiwright/gwp`). CI runs the full suite on Linux, macOS, and Windows, plus feature-gated legs for the iced and Freya harnesses and runtime jobs for the Slint/Floem/GPUI glue workspaces. The core is `unsafe`-free and depends only on `accesskit`, `accesskit_consumer`, `thiserror`, `tracing`, and `regex`. See the [adapter tiers](docs/architecture.md) for per-framework coverage.
 
 ## Learn more
 
