@@ -92,9 +92,24 @@ jobs:
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
         run: |
+          # Resilient loop (learned at the 1.0.0 publish): crates.io
+          # rate-limits bursts of NEW crates (429 after ~5), and a
+          # re-run must not die re-publishing versions that landed.
+          # Skip anything already on the index; retry the rest with
+          # backoff instead of failing the family half-published.
+          version="${GITHUB_REF_NAME#v}"
           for crate in guiwright-core guiwright-macros guiwright-shot guiwright-inspect guiwright-proto guiwright-trace guiwright-driver guiwright-conformance guiwright-adapter-egui guiwright-adapter-floem guiwright-adapter-freya guiwright-adapter-gpui guiwright-adapter-iced guiwright-adapter-masonry guiwright-adapter-slint guiwright-viewer guiwright-cli guiwright-kit guiwright-bench; do
-            echo "publishing $crate"
-            cargo publish -p "$crate" --locked
+            code=$(curl -s -o /dev/null -w '%{http_code}' -A 'guiwright-release (github.com/elcoosp/guiwright)' "https://crates.io/api/v1/crates/$crate/$version")
+            if [ "$code" = "200" ]; then
+              echo "already published: $crate $version — skipping"
+              continue
+            fi
+            for attempt in 1 2 3 4 5 6 7 8; do
+              echo "publishing $crate (attempt $attempt)"
+              if cargo publish -p "$crate" --locked; then break; fi
+              if [ "$attempt" = "8" ]; then echo "publishing $crate failed after 8 attempts"; exit 1; fi
+              echo "backing off 70s (crates.io rate limit)"; sleep 70
+            done
           done
 
       - name: Publish GitHub release
