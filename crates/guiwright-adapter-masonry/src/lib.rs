@@ -6,11 +6,13 @@
 //! pump = one virtual `AnimFrame` tick + one `vello_cpu` pass, which also
 //! refreshes the AccessKit tree.
 //!
-//! Level-1 facts this adapter relies on (verified against masonry 0.4):
+//! Level-1 facts this adapter relies on (verified against masonry 0.5):
 //! * `WidgetId → accesskit::NodeId` is **identity** (`From<WidgetId>`);
-//!   masonry itself converts `ActionRequest.target` back to a `WidgetId`
+//!   masonry itself converts the action target back to a `WidgetId`
 //!   internally, so semantic actions pass the resolved `NodeId` straight
 //!   through (no `unsafe`, no transmute in Guiwright code — §4.2).
+//! * Masonry 0.5 pins accesskit 0.25.2 — the core dialect — so the old
+//!   0.21→0.25 normalization shim is retired (`normalize.rs`).
 //! * `harness.render()` runs `render_root.redraw()` and folds the resulting
 //!   `TreeUpdate` into the harness's consumer tree; the adapter re-serializes
 //!   it into a full `TreeUpdate` for the driver's own consumer tree
@@ -46,13 +48,17 @@ const FRAME_MS: u64 = 16;
 /// driver's consumer diffs the normalized update at O(changes)).
 fn walk_tree(
     state: &accesskit_consumer::TreeState,
-    id: m21::NodeId,
+    id: accesskit_consumer::FullNodeId,
     nodes: &mut Vec<(m21::NodeId, m21::Node)>,
 ) {
     let Some(node) = state.node_by_id(id) else {
         return;
     };
-    nodes.push((id, node.data().clone()));
+    // The consumer keys nodes by (tree, local) FullNodeIds (0.39+); the
+    // wire dialect is tree-local, so recover the local id for the pair.
+    if let Some((local_id, _tree_id)) = state.locate_node(id) {
+        nodes.push((local_id, node.data().clone()));
+    }
     for child in node.child_ids() {
         walk_tree(state, child, nodes);
     }
@@ -109,7 +115,7 @@ impl<W: Widget> MasonryAdapter<W> {
         let harness = TestHarness::create_with_size(
             DefaultProperties::default(),
             root,
-            masonry_core::kurbo::Size::new(width, height),
+            masonry_core::dpi::LogicalSize::new(width as u32, height as u32),
         );
         Self::from_harness(harness)
     }
@@ -210,8 +216,9 @@ impl<W: Widget> MasonryAdapter<W> {
         }
 
         // Full TreeUpdate re-serialization from the harness's consumer tree
-        // (masonry's accesskit 0.21 dialect; §15.2: the driver's consumer
-        // diffs it at O(changes)), normalized into the core dialect (§5.2).
+        // (§15.2: the driver's consumer diffs it at O(changes)). Masonry
+        // 0.5 speaks accesskit 0.25.2 — the core dialect — so the update
+        // passes through `normalize_update` unchanged.
         // Fresh in both branches: the consumer tree updates before
         // rasterization.
         let tree = self.harness.access_tree();
@@ -219,10 +226,16 @@ impl<W: Widget> MasonryAdapter<W> {
         let mut nodes: Vec<(m21::NodeId, m21::Node)> = Vec::with_capacity(64);
         walk_tree(state, state.root_id(), &mut nodes);
         normalize::fixup_accessible_names(&mut nodes);
+        let local = |id: accesskit_consumer::FullNodeId| {
+            state
+                .locate_node(id)
+                .map_or(m21::NodeId(0), |(local_id, _)| local_id)
+        };
         let update_raw = m21::TreeUpdate {
             nodes,
-            tree: Some(m21::Tree::new(state.root_id())),
-            focus: state.focus_id_in_tree(),
+            tree: Some(m21::TreeInfo::new(local(state.root_id()))),
+            tree_id: m21::TreeId::ROOT,
+            focus: local(state.focus_id_in_tree()),
         };
         self.pending_tree_update = Some(normalize::normalize_update(update_raw));
         pixels_hash
@@ -261,21 +274,23 @@ impl<W: Widget> FrameworkAdapter for MasonryAdapter<W> {
         // §8.4: prefer the framework's own semantics — AccessKit
         // ActionRequests through `process_access_event`; masonry maps the
         // NodeId back to its WidgetId internally (identity, §4.2). The
-        // trait hands us a core-dialect (0.25) NodeId; ids are identical
-        // numbers in the 0.21 dialect.
+        // trait hands us a core-dialect (0.25) NodeId, and masonry 0.5
+        // speaks that same dialect, so the id passes straight through.
         let target_widget = m21::NodeId(node.0);
         match &action {
             SemAction::Click | SemAction::Check | SemAction::Uncheck | SemAction::DoubleClick => {
                 self.harness.process_access_event(m21::ActionRequest {
                     action: m21::Action::Click,
-                    target: target_widget,
+                    target_tree: m21::TreeId::ROOT,
+                    target_node: target_widget,
                     data: None,
                 });
             }
             SemAction::SetValue { text } => {
                 self.harness.process_access_event(m21::ActionRequest {
                     action: m21::Action::SetValue,
-                    target: target_widget,
+                    target_tree: m21::TreeId::ROOT,
+                    target_node: target_widget,
                     data: Some(m21::ActionData::Value(text.clone().into_boxed_str())),
                 });
             }
@@ -285,31 +300,34 @@ impl<W: Widget> FrameworkAdapter for MasonryAdapter<W> {
             SemAction::SelectOption { option } => {
                 self.harness.process_access_event(m21::ActionRequest {
                     action: m21::Action::SetValue,
-                    target: target_widget,
+                    target_tree: m21::TreeId::ROOT,
+                    target_node: target_widget,
                     data: Some(m21::ActionData::Value(option.clone().into_boxed_str())),
                 });
             }
-            // §8.4 scroll-into-view vocabulary (m90): the native m21
-            // action (the dialect's normalize table already maps it,
-            // `normalize.rs`) — masonry's own scroll semantics apply.
+            // §8.4 scroll-into-view vocabulary (m90): the native
+            // accesskit action — masonry's own scroll semantics apply.
             SemAction::ScrollIntoView => {
                 self.harness.process_access_event(m21::ActionRequest {
                     action: m21::Action::ScrollIntoView,
-                    target: target_widget,
+                    target_tree: m21::TreeId::ROOT,
+                    target_node: target_widget,
                     data: None,
                 });
             }
             SemAction::Focus => {
                 self.harness.process_access_event(m21::ActionRequest {
                     action: m21::Action::Focus,
-                    target: target_widget,
+                    target_tree: m21::TreeId::ROOT,
+                    target_node: target_widget,
                     data: None,
                 });
             }
             SemAction::Blur => {
                 self.harness.process_access_event(m21::ActionRequest {
                     action: m21::Action::Blur,
-                    target: target_widget,
+                    target_tree: m21::TreeId::ROOT,
+                    target_node: target_widget,
                     data: None,
                 });
             }
@@ -341,10 +359,12 @@ impl<W: Widget> FrameworkAdapter for MasonryAdapter<W> {
                 self.harness.mouse_move(Point::new(x, y));
             }
             InputEvent::PointerDown { button, .. } => {
-                self.harness.mouse_button_press(translate_button(button));
+                self.harness
+                    .mouse_button_press(Some(translate_button(button)));
             }
             InputEvent::PointerUp { button, .. } => {
-                self.harness.mouse_button_release(translate_button(button));
+                self.harness
+                    .mouse_button_release(Some(translate_button(button)));
             }
             InputEvent::Wheel { dx, dy } => {
                 self.harness.mouse_wheel(Vec2::new(dx, dy));

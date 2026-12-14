@@ -38,6 +38,15 @@ pub fn digest(primitives: &[egui::ClippedPrimitive]) -> u64 {
             Primitive::Callback(_) => {
                 hasher.write_u8(0xFF);
             }
+            // epaint 0.38: a clear-to-transparent rect. It changes the
+            // painted output, so its geometry rides the digest.
+            Primitive::Clear(rect) => {
+                hasher.write_u8(0xFE);
+                hasher.write_u32(rect.min.x.to_bits());
+                hasher.write_u32(rect.min.y.to_bits());
+                hasher.write_u32(rect.max.x.to_bits());
+                hasher.write_u32(rect.max.y.to_bits());
+            }
         }
     }
     hasher.finish()

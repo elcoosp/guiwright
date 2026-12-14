@@ -89,18 +89,15 @@ fn spawn_egui_door(
 /// scripted drive resolves — the filler rows carry no `Save` name, so the
 /// strict-mode resolve stays unique at 1 k nodes.
 fn save_tag() -> WidgetTag<Button> {
-    WidgetTag::new("save-button")
+    WidgetTag::named("save-button")
 }
 
 fn synthetic_app() -> NewWidget<Flex> {
-    let mut flex = Flex::column().with_child(NewWidget::new(Label::new("Welcome, Ada")));
+    let mut flex = Flex::column().with_fixed(NewWidget::new(Label::new("Welcome, Ada")));
     for row in 0..999 {
-        flex = flex.with_child(NewWidget::new(Label::new(format!("row {row}"))));
+        flex = flex.with_fixed(NewWidget::new(Label::new(format!("row {row}"))));
     }
-    let flex = flex.with_child(NewWidget::new_with_tag(
-        Button::with_text("Save"),
-        save_tag(),
-    ));
+    let flex = flex.with_fixed(NewWidget::new(Button::with_text("Save")).with_tag(save_tag()));
     NewWidget::new(flex)
 }
 

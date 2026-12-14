@@ -16,17 +16,14 @@ use masonry_core::core::WidgetTag;
 use masonry_core::core::{NewWidget, WidgetId};
 
 fn save_tag() -> WidgetTag<Button> {
-    WidgetTag::new("save-button")
+    WidgetTag::named("save-button")
 }
 
 fn counter_app() -> NewWidget<Flex> {
     let flex = Flex::column()
-        .with_child(NewWidget::new(Label::new("Welcome, Ada")))
-        .with_child(NewWidget::new_with_tag(
-            Button::with_text("Save"),
-            save_tag(),
-        ))
-        .with_child(NewWidget::new(Button::with_text("Cancel")));
+        .with_fixed(NewWidget::new(Label::new("Welcome, Ada")))
+        .with_fixed(NewWidget::new(Button::with_text("Save")).with_tag(save_tag()))
+        .with_fixed(NewWidget::new(Button::with_text("Cancel")));
     NewWidget::new(flex)
 }
 
@@ -171,7 +168,7 @@ fn dynamic_widget_edit_is_observed() {
         .harness_mut()
         .edit_root_widget(|mut flex| {
             // Add a label via the Flex API (masonry fixture pattern, §14).
-            Flex::add_child(&mut flex, NewWidget::new(Label::new("Added later")));
+            Flex::add_fixed(&mut flex, NewWidget::new(Label::new("Added later")));
         });
     session.pump();
     session
