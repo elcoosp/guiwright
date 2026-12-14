@@ -47,7 +47,7 @@ egui.workspace = true
 # named): the synthetic 1 k-node app is written against the same widget
 # crates the adapter's embedded tests use — the facade's `widgets` and
 # masonry-core's `NewWidget`/`WidgetTag`.
-masonry = "0.4.0"
+masonry = "0.5.0"
 masonry_core.workspace = true
 # iced_test names no renderer backend of its own (the adapter carries the
 # same note on its optional deps): with only default features
