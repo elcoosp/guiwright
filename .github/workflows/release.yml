@@ -76,7 +76,13 @@ jobs:
             git commit -m "chore(release): refresh changelog for ${GITHUB_REF_NAME} [skip ci]"
             # Detached HEAD on a tag checkout: a bare `git push` fails
             # ("You are not currently on a branch") — name the branch.
-            git push origin HEAD:main
+            # This sync is cosmetic (the release assets ship the in-run
+            # CHANGELOG.md regardless), so it must never block the
+            # publish: rebase onto a moved main, and warn-not-fail if
+            # even that cannot land.
+            git push origin HEAD:main \
+              || { git pull --rebase origin main && git push origin HEAD:main; } \
+              || echo "::warning::changelog refresh could not be pushed to main (non-blocking)"
           fi
 
       # The actual publish (§18): tag pushes only — a workflow_dispatch
