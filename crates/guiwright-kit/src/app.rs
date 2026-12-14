@@ -2194,8 +2194,7 @@ impl<A: FrameworkAdapter> VideoHandle<'_, A> {
         let scope = self
             .window
             .as_ref()
-            .map(|handle| format!(" @ window {handle}"))
-            .unwrap_or_default();
+            .map_or_else(String::new, |handle| format!(" @ window {handle}"));
         self.app.record_event(
             "video",
             format!("start(dir={}, fps={fps}){scope}", dir.display()),
@@ -2214,8 +2213,7 @@ impl<A: FrameworkAdapter> VideoHandle<'_, A> {
         let scope = self
             .window
             .as_ref()
-            .map(|handle| format!(" @ window {handle}"))
-            .unwrap_or_default();
+            .map_or_else(String::new, |handle| format!(" @ window {handle}"));
         self.app
             .record_event("video", format!("start(fps={fps}){scope}"));
         Ok(())

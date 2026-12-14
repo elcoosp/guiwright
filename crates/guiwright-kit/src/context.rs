@@ -67,8 +67,7 @@ impl TestContext {
     pub fn trace_path(&self) -> PathBuf {
         let ts = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis())
-            .unwrap_or_default();
+            .map_or(0, |d| d.as_millis());
         self.artifacts_dir()
             .join("traces")
             .join(format!("guiwright-{}-{ts}.zip", sanitize(&self.test_name)))

@@ -305,8 +305,7 @@ fn default_door() -> ConnectTarget {
     static DOOR_SEQ: AtomicU64 = AtomicU64::new(0);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or_default();
+        .map_or_default(|d| d.as_nanos());
     let seq = DOOR_SEQ.fetch_add(1, Ordering::Relaxed);
     ConnectTarget::Uds(std::env::temp_dir().join(format!(
         "guiwright-codegen-{}-{}-{}.sock",

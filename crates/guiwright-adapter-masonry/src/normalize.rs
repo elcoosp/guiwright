@@ -49,7 +49,7 @@ pub fn fixup_accessible_names(nodes: &mut [(ak21::NodeId, ak21::Node)]) {
         .collect();
     let text_of: std::collections::HashMap<ak21::NodeId, String> = nodes
         .iter()
-        .map(|(id, node)| (*id, node.value().map(String::from).unwrap_or_default()))
+        .map(|(id, node)| (*id, node.value().map_or_default(String::from)))
         .collect();
 
     let ids: Vec<ak21::NodeId> = nodes.iter().map(|(id, _)| *id).collect();

@@ -309,8 +309,7 @@ fn collapse_repeats(records: &[ScenarioRecord], repeat_each: u32) -> Vec<Scenari
 fn now_ms() -> u128 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or_default()
+        .map_or_default(|d| d.as_millis())
 }
 
 /// `--list` mode: the scenario ids (`<file> :: <name>`), no scenarios run.

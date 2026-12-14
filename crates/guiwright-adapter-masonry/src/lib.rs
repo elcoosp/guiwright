@@ -179,8 +179,7 @@ impl<W: Widget> MasonryAdapter<W> {
     pub fn overlay_draw_ops(&self) -> Vec<overlay::OverlayDrawOp> {
         self.overlay
             .as_ref()
-            .map(overlay::overlay_draw_ops)
-            .unwrap_or_default()
+            .map_or_default(overlay::overlay_draw_ops)
     }
 
     /// Run one pass: refresh the a11y tree, rasterize pixels, rebuild the

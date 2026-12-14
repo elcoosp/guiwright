@@ -247,10 +247,22 @@ fn video_records_presented_pixels() {
         "finalized at {}",
         summary.path.display()
     );
-    let size = std::fs::metadata(&summary.path)
-        .expect("artifact exists")
-        .len();
-    assert!(size > 0, "the artifact is not empty ({size} bytes)");
+    // The artifact carries data: a container file has bytes; the PNG
+    // fallback is a folder (whose metadata len is 0 on Windows), so
+    // count its frame files instead.
+    if summary.path.is_dir() {
+        let pngs = std::fs::read_dir(&summary.path)
+            .expect("frame folder")
+            .filter_map(Result::ok)
+            .filter(|e| e.path().extension().is_some_and(|x| x == "png"))
+            .count();
+        assert!(pngs >= 1, "the png-sequence folder holds frames ({pngs})");
+    } else {
+        let size = std::fs::metadata(&summary.path)
+            .expect("artifact exists")
+            .len();
+        assert!(size > 0, "the artifact is not empty ({size} bytes)");
+    }
     // The duration metadata is consistent with the recorder's contract:
     // the span between the first and the last ACCEPTED frame — zero for
     // the single-frame static span (every later stamp deduped), positive

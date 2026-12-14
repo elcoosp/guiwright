@@ -83,8 +83,7 @@ pub fn bless_dir(root: &Path, dry_run: bool) -> Result<Vec<BlessReport>, BlessEr
             let name = format!(
                 "{}/{}",
                 case.file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default(),
+                    .map_or_default(|n| n.to_string_lossy().to_string()),
                 baseline_name
             );
             let diff_removed = diff.exists();

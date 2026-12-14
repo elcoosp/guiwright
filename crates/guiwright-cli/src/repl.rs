@@ -391,8 +391,7 @@ impl Repl {
                 let describe = self
                     .current
                     .as_ref()
-                    .map(|current| current.describe.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|current| current.describe.clone());
                 self.request(RequestV1::Inspect(InspectV1::Highlight { node }))
                     .await?;
                 lines.push(Line::Ok(format!("highlighted {describe}")));
